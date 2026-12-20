@@ -612,43 +612,7 @@ const glowPos=new Float32Array(COINMAX*3),glowG=new THREE.BufferGeometry();glowG
 const coinGlow=new THREE.Points(glowG,new THREE.PointsMaterial({color:0xffc94a,size:1.3,map:flakeTex,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending}));coinGlow.frustumCulled=false;scene.add(coinGlow);
 
 /* ---------------- skier model ---------------- */
-function buildSkier(){
-  const g=new THREE.Group(),mat=(color,roughness,metalness)=>new THREE.MeshStandardMaterial({color,roughness,metalness:metalness||0});
-  const jacket=mat(S.color,.55),pants=mat(0x1d2b44,.8),dark=mat(0x15171c,.45),skin=mat(0xe9b48f,.7),skiM=mat(0xffd23f,.35),gog=mat(0xff9f1c,.15,.7),
-        helm=mat(0xf2f5fa,.35),trim=mat(0xffffff,.6),metal=mat(0x9aa4b2,.3,.8);
-  const mesh=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x||0,y||0,z||0);o.castShadow=true;return o};
-  const box=(w,h,d,m,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z),cyl=(r1,r2,h,m,x,y,z,seg)=>mesh(new THREE.CylinderGeometry(r1,r2,h,seg||10),m,x,y,z),
-        ball=(r,m,x,y,z)=>mesh(new THREE.SphereGeometry(r,14,10),m,x,y,z),grp=(x,y,z)=>{const o=new THREE.Group();o.position.set(x||0,y||0,z||0);return o};
-  // lower body (skis + legs) can swing sideways for a hockey stop while the upper body keeps facing down the hill
-  const low=grp();g.add(low);
-  const skis=grp(),ski=[];low.add(skis);
-  for(const sx of[-.14,.14]){const s=grp(sx);s.add(box(.1,.025,1.6,skiM,0,.0125,0));
-    const tip=box(.1,.025,.26,skiM,0,.07,.91);tip.rotation.x=-.5;const tail=box(.1,.025,.2,skiM,0,.047,-.894);tail.rotation.x=.35;
-    s.add(tip,tail,box(.085,.035,.36,metal,0,.04,-.02));skis.add(s);ski.push(s)}
-  // two-bone legs: hip -> knee -> boot; updateSkier bends the knees and keeps the boots flat on the skis
-  const legs=[];
-  for(const sx of[-.13,.13]){const hip=grp(sx,.93);low.add(hip);hip.add(cyl(.085,.075,.43,pants,0,-.215,0));
-    const knee=grp(0,-.43);hip.add(knee);knee.add(ball(.078,pants),cyl(.074,.066,.43,pants,0,-.215,0));
-    const boot=grp(0,-.43);knee.add(boot);boot.add(box(.15,.18,.3,dark,0,-.06,.03),box(.152,.04,.2,trim,0,.04,0));legs.push({hip,knee,boot})}
-  // upper body: pelvis, tapered jacket with a chest stripe, backpack, head with helmet and goggles
-  const up=grp(0,.93);g.add(up);
-  up.add(box(.32,.16,.22,pants,0,.02,0));
-  const tor=cyl(.2,.17,.58,jacket,0,.33,0,14);tor.scale.z=.7;const band=cyl(.204,.198,.06,trim,0,.44,0,14);band.scale.z=.72;
-  up.add(tor,band,cyl(.1,.12,.09,jacket,0,.65,0),box(.26,.34,.12,dark,0,.34,-.17),cyl(.06,.06,.08,skin,0,.71,0));
-  const head=grp(0,.84);up.add(head);
-  head.add(ball(.135,skin));const hel=mesh(new THREE.SphereGeometry(.158,16,10,0,TAU,0,Math.PI/1.75),helm,0,.02,0);head.add(hel);
-  const strap=new THREE.Mesh(new THREE.TorusGeometry(.15,.016,6,24),dark);strap.rotation.x=Math.PI/2;strap.position.y=.01;head.add(strap,box(.25,.08,.07,gog,0,.01,.125));
-  // arms: shoulder -> elbow -> hand, each hand holding a pole with a basket
-  const arms=[];
-  for(const sx of[-.27,.27]){const p=grp(sx,.58);up.add(p);p.add(ball(.075,jacket),cyl(.066,.058,.3,jacket,0,-.15,0));
-    const el=grp(0,-.3);p.add(el);el.add(cyl(.058,.05,.27,jacket,0,-.135,0));
-    const hand=grp(0,-.29);el.add(hand);hand.add(box(.09,.1,.1,dark));
-    const pole=grp();pole.rotation.x=1.3;hand.add(pole);pole.add(cyl(.011,.011,1.05,metal,0,-.5,0,6),cyl(.022,.02,.12,dark,0,-.02,0,8),cyl(.06,.06,.01,dark,0,-.9,0,10));
-    p.el=el;p.hand=hand;p.pole=pole;arms.push(p)}
-  const flash=new THREE.Group(),fb=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.24,10).rotateX(Math.PI/2),dark),lens=new THREE.Mesh(new THREE.CircleGeometry(.045,12),new THREE.MeshBasicMaterial({color:0xfff6d0}));
-  lens.position.z=.121;flash.add(fb,lens);flash.position.set(0,-.04,.1);flash.visible=false;arms[1].hand.add(flash);
-  const rider={g,low,legs,up,arms,jacket,pants,helm,skiM,gog,skis,ski,head,flash,c:.14,t:0,bob:0,push:0};dressRider(rider);return rider;
-}
+function buildSkier(){return createRider(S.color)}
 const SK=buildSkier();scene.add(SK.g);
 lamp.position.set(0,0,0);
 
@@ -978,42 +942,18 @@ function updateSkier(dt){
   }else if(P.grind){const G=P.grind;jibTan(G.j,G.t,_a);if(G.board)_a.set(_a.z,0,-_a.x).normalize();else if(G.sw)_a.negate();basisQ(_a,UP,tq);P.rq.slerp(tq,1-Math.exp(-22*dt))}
   else P.rq.copy(P.base).multiply(P.trick);
   SK.g.position.copy(P.pos);SK.g.quaternion.copy(P.rq);updateTrail();updateCoins(dt);
-  // pose: knees bend through two-bone legs, the upper body angulates against turns, arms and poles follow what the skier is doing
-  P.squash=Math.max(0,P.squash-dt*2.5);SK.t+=dt;
-  const lr=(v,to,k)=>v+(to-v)*Math.min(1,k*dt),wip=P.crashed>0,gnd=P.grounded&&!wip&&!P.grind,air=!P.grounded&&!P.grind&&!wip,play=state==='play',
-        tuck=gnd&&play&&act('up'),brk=gnd&&play&&act('down'),push=tuck&&sp<9,st=P.steerVis,R=P.rate,spinR=Math.abs(R.y)+Math.abs(R.r);
-  SK.push=push?SK.push+dt*5.5:0;SK.bob+=dt*(4+sp*.35);const pump=push?Math.max(0,Math.sin(SK.push)):0;
-  let c=P.grind?.35:gnd?(tuck&&!push?.62:.14+pump*.22)+P.charge*.5+P.squash*.5+(brk?.1:0):air?(P.grab?.75:.2+Math.min(.45,Math.abs(R.p)*.09)):.3;
-  SK.c=lr(SK.c,clamp(c,0,.9),14);
-  const ka=.18+SK.c*1.05,hipY=.17+.86*Math.cos(ka)+(gnd&&sp>2?Math.sin(SK.bob)*.012*Math.min(1,sp/15):0);
-  SK.legs.forEach((l,i)=>{const kick=wip?Math.sin(SK.t*11+i*2)*.7:0;l.hip.position.y=hipY;l.hip.rotation.x=-ka+kick;l.knee.rotation.x=2*ka;l.boot.rotation.x=-ka-kick});
-  // braking: a wedge when slow, a sideways hockey stop when fast
-  SK.low.rotation.y=lr(SK.low.rotation.y,brk&&sp>7?(st<0?-1:1)*.9:0,7);
-  const wedge=brk&&sp<=7?.22:0;SK.ski[0].rotation.y=lr(SK.ski[0].rotation.y,wedge,8);SK.ski[1].rotation.y=lr(SK.ski[1].rotation.y,-wedge,8);
-  SK.up.position.y=hipY;
-  SK.up.rotation.x=lr(SK.up.rotation.x,wip?-.3:.1+SK.c*.55-(brk?.12:0)+pump*.25,12);
-  SK.up.rotation.z=lr(SK.up.rotation.z,gnd?-st*.22:air?clamp(R.r*.05,-.3,.3):0,10);
-  SK.up.rotation.y=lr(SK.up.rotation.y,gnd?-st*.28-SK.low.rotation.y*.9:air?clamp(R.y*.06,-.4,.4):0,10);
-  SK.head.rotation.y=lr(SK.head.rotation.y,gnd?st*.3:0,8);
-  const A=SK.arms;let ax=[-.35,-.35],az=[-.14,.14],ex=[-.5,-.5],px=[1.3,1.3],skx=0,skz=0;
-  if(gnd){
-    if(push){const k=Math.cos(SK.push);ax=[-.3-.9*k,-.3-.9*k];ex=[-.3,-.3]} // double-pole push to get going
-    else if(tuck){ax=[-1.25,-1.25];az=[.3,-.3];ex=[-1.1,-1.1];px=[3.3,3.3]} // hands together in front, poles tucked under the arms
-    else{const i=st>0?0:1,k=Math.min(1,Math.abs(st)*1.4);ax[i]-=.5*k;ex[i]+=.15*k} // inside pole reaches for the plant
-    if(P.charge>0)ax=ax.map(v=>v+P.charge*.9); // arms swing back while loading a jump
-    if(P.squash>.2)ax=ax.map(v=>v-P.squash*.8); // landing: arms flap forward for balance
-  }else if(air&&!P.grab){
-    const spr=Math.min(1,spinR/7);az=[-.14-spr,.14+spr];ax=[-.35-spr*.35,-.35-spr*.35]; // arms open up in spins and rolls
-    if(P.air<.3){const k=1-P.air/.3;ax=ax.map(v=>v-k*1.1)} // arms throw forward on the pop
-  }
-  switch(air?P.grab:null){case'Mute':ax=[-1.05,-.4];az=[.45,.3];skz=.15;break;case'Tail':ax=[-.5,.95];az=[-.3,.1];skx=-.3;break;case'Japan':ax=[-1.6,-1.1];az=[.2,-.35];skx=.25;break;case'Safety':ax=[-.75,-.75];az=[-.05,.05];skx=.1;break;case'Truck Driver':ax=[-1.3,-1.3];az=[.1,-.1];skx=.2;break;case'Octograb':ax=[-1.1,-1.5];az=[.5,-.45];skz=-.2;break;case'Rocket Air':ax=[-1.6,-1.6];az=[.05,-.05];skx=.5;break;case'Superman':ax=[-2.9,-2.9];az=[.15,-.15];skx=-.55;break;case'Stalefish Tweak':ax=[-.4,1];az=[-.5,.2];skx=-.2;skz=.25;break;case'Seatbelt':ax=[-1.4,-.9];az=[.6,.4];skx=.35;break;case'Iron Cross':ax=[-.3,-.3];az=[-1.4,1.4];skx=-.4;break}
-  if(air&&P.grab)ex=[-.15,-.15];
-  if(P.grind){ax=[-.25,-.25];az=[-1.25+Math.sin(SK.t*7)*.12,1.25+Math.sin(SK.t*7)*.12];ex=[-.15,-.15]}
-  else if(M.lamp&&(P.grounded||!P.grab)){ax[1]=-1.2;az[1]=.05;ex[1]=-.2}
-  if(wip){ax=[-2.5+Math.sin(SK.t*13)*.9,1.8+Math.cos(SK.t*11)*.9];az=[-.9+Math.sin(SK.t*9)*.5,.9-Math.sin(SK.t*10)*.5];ex=[-1,-.4]}
-  for(let i=0;i<2;i++){const r=A[i].rotation;r.x=lr(r.x,ax[i],14);r.z=lr(r.z,az[i],14);A[i].el.rotation.x=lr(A[i].el.rotation.x,ex[i],14);A[i].pole.rotation.x=lr(A[i].pole.rotation.x,px[i],10)}
-  SK.skis.rotation.x=lr(SK.skis.rotation.x,skx,10);SK.skis.rotation.z=lr(SK.skis.rotation.z,skz,10);
-  poseRider(SK,P,dt,air,gnd,sp,st);
+  const crash=P.crashed>0, grounded=P.grounded&&!crash&&!P.grind, air=!P.grounded&&!crash&&!P.grind;
+  const falling=air&&P.vel.y<-.8;
+  const gap=falling ? P.pos.y-H(P.pos.x,P.pos.z) : Infinity;
+  const landing=clamp(1-Math.max(0,gap)/Math.max(.7,-P.vel.y*.19),0,1);
+  SK.time=(SK.time||0)+dt;
+  if(dt>0)poseRider(SK,{
+    speed:sp, steer:P.steerVis, grounded, air, grinding:!!P.grind, crash,
+    tuck:grounded&&act('up'), brake:grounded&&act('down'), charge:P.charge, impact:P.squash,
+    time:SK.time, airTime:P.air, pitchRate:P.rate.p, yawRate:P.rate.y, rollRate:P.rate.r,
+    landing, grab:P.grab, lamp:!!M.lamp
+  },dt);
+  P.squash=Math.max(0,P.squash-dt*2.5);
   // lights follow
   {const sd=M.sunDir||[70,42,30];sun.position.set(P.pos.x+sd[0],P.pos.y+sd[1],P.pos.z+sd[2])}sun.target.position.copy(P.pos);
   SK.flash.visible=!!M.lamp;
@@ -1173,8 +1113,8 @@ function recGhost(){if(run.time<GH.next||GH.f.length>=GH.MAX*7)return;GH.next+=.
 function ghostAt(f,t,pos,q){const n=f.length/7;if(!n)return false;const i=clamp(Math.floor(t*10),0,n-1),j=Math.min(i+1,n-1),a=clamp(t*10-i,0,1),o=i*7,p=j*7;
   pos.set(f[o]+(f[p]-f[o])*a,f[o+1]+(f[p+1]-f[o+1])*a,f[o+2]+(f[p+2]-f[o+2])*a).multiplyScalar(.1);
   q.copy(_gq.set(f[o+3],f[o+4],f[o+5],f[o+6]).normalize()).slerp(_gq2.set(f[p+3],f[p+4],f[p+5],f[p+6]).normalize(),a);return true}
-function clearGhosts(){for(const g of GH.list){scene.remove(g.m,g.l);g.m.traverse(o=>{if(o.material)o.material.dispose()});g.l.material.map.dispose();g.l.material.dispose()}GH.list.length=0}
-function addGhost(f,name){const s=buildSkier();s.g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false}});
+function clearGhosts(){for(const g of GH.list){scene.remove(g.m,g.l);g.m.traverse(o=>{if(o.material)for(const mat of [].concat(o.material))mat.dispose();if(o.geometry&&o.geometry!==riderSuit)o.geometry.dispose();if(o.skeleton)o.skeleton.dispose()});g.l.material.map.dispose();g.l.material.dispose()}GH.list.length=0}
+function addGhost(f,name){const s=buildSkier();s.g.traverse(o=>{if(o.material)for(const mat of [].concat(o.material)){mat.transparent=true;mat.opacity=.38;mat.depthWrite=false}});
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 30px system-ui,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.65)';x.fillStyle='#fff';x.strokeText(name,128,42);x.fillText(name,128,42);
   const l=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false}));l.scale.set(2.6,.65,1);scene.add(s.g,l);GH.list.push({f,m:s.g,l})}
 function updGhosts(){const on=state!=='menu';for(const g of GH.list){const ok=on&&ghostAt(g.f,run.time,g.m.position,g.m.quaternion);g.m.visible=g.l.visible=ok;if(ok){g.l.position.copy(g.m.position);g.l.position.y+=2.5}}}
