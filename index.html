@@ -299,6 +299,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="config.js"></script>
+<script src="rider.js"></script>
 <script>
 if(!window.THREE){document.body.innerHTML='<div id="err"><div><h2>Could not load 3D engine</h2><p>three.js failed to load from cdnjs. Check your connection and reload.</p></div></div>'}
 else (function(){
@@ -646,7 +647,7 @@ function buildSkier(){
     p.el=el;p.hand=hand;p.pole=pole;arms.push(p)}
   const flash=new THREE.Group(),fb=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.24,10).rotateX(Math.PI/2),dark),lens=new THREE.Mesh(new THREE.CircleGeometry(.045,12),new THREE.MeshBasicMaterial({color:0xfff6d0}));
   lens.position.z=.121;flash.add(fb,lens);flash.position.set(0,-.04,.1);flash.visible=false;arms[1].hand.add(flash);
-  return {g,low,legs,up,arms,jacket,pants,helm,skiM,gog,skis,ski,head,flash,c:.14,t:0,bob:0,push:0};
+  const rider={g,low,legs,up,arms,jacket,pants,helm,skiM,gog,skis,ski,head,flash,c:.14,t:0,bob:0,push:0};dressRider(rider);return rider;
 }
 const SK=buildSkier();scene.add(SK.g);
 lamp.position.set(0,0,0);
@@ -1012,6 +1013,7 @@ function updateSkier(dt){
   if(wip){ax=[-2.5+Math.sin(SK.t*13)*.9,1.8+Math.cos(SK.t*11)*.9];az=[-.9+Math.sin(SK.t*9)*.5,.9-Math.sin(SK.t*10)*.5];ex=[-1,-.4]}
   for(let i=0;i<2;i++){const r=A[i].rotation;r.x=lr(r.x,ax[i],14);r.z=lr(r.z,az[i],14);A[i].el.rotation.x=lr(A[i].el.rotation.x,ex[i],14);A[i].pole.rotation.x=lr(A[i].pole.rotation.x,px[i],10)}
   SK.skis.rotation.x=lr(SK.skis.rotation.x,skx,10);SK.skis.rotation.z=lr(SK.skis.rotation.z,skz,10);
+  poseRider(SK,P,dt,air,gnd,sp,st);
   // lights follow
   {const sd=M.sunDir||[70,42,30];sun.position.set(P.pos.x+sd[0],P.pos.y+sd[1],P.pos.z+sd[2])}sun.target.position.copy(P.pos);
   SK.flash.visible=!!M.lamp;
