@@ -84,6 +84,22 @@ kbd{font:600 12px ui-monospace,monospace;background:#1c3558;border:1px solid var
 .pop small{display:block;text-align:center;font:800 18px Rubik;color:#ffd23f}
 .pop.bad{color:var(--acc)}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+#announce{position:fixed;left:50%;top:12px;transform:translate(-50%,-160%);width:max-content;max-width:min(640px,92vw);background:rgba(11,29,51,.94);border:1px solid #ffd23f;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;font-size:15px;line-height:1.4;text-align:center;z-index:100;transition:transform .35s;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#announce.on{transform:translate(-50%,0)}
+#announce small{display:block;color:#ffd23f;font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+#daily{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,210,63,.45);background:linear-gradient(120deg,rgba(255,210,63,.16),rgba(122,200,255,.08))}
+#daily small{color:#ffd23f;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+#daily b{display:block;font-size:18px;margin:2px 0}
+#daily p{margin:0;color:var(--mut);font-size:13px;max-width:52ch}
+#daily .row{margin:0}
+.lbr{display:grid;grid-template-columns:40px 1fr 90px 74px 54px 132px;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.lbr.hd{color:var(--ice);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.lbr.me{background:rgba(255,210,63,.12)}
+.lbr span:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.lbr button{padding:4px 9px;font-size:12px;margin-left:4px}
+#hRank{font-size:10px;letter-spacing:.12em;margin-top:4px;color:var(--mut)}
+#hRank.on{color:#7dffb0}
+#rRank{font-size:14px;color:#dce7f5;margin:12px 0 0;min-height:20px}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--panel);padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .stat{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}
 .stat b{font:400 20px Bungee}
@@ -108,7 +124,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 <canvas id="c"></canvas>
 
 <div id="hud" class="hidden">
-  <div class="tl"><div id="hMap"></div><div id="hTime">0:00.0</div><div class="prog"><i id="hProg"></i></div></div>
+  <div class="tl"><div id="hMap"></div><div id="hTime">0:00.0</div><div class="prog"><i id="hProg"></i></div><div id="hRank"></div></div>
   <div class="tr"><div class="lbl">SCORE</div><div id="hScore">0</div><div id="hCoins"></div><div id="hCombo"></div></div>
   <div class="bl"><div id="hSpeed">0</div><div class="lbl">KM/H</div></div>
   <div id="hAir"></div>
@@ -118,6 +134,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   <div class="br" id="hHint"></div>
 </div>
 <div id="toast"></div>
+<div id="announce" role="status" aria-live="polite"></div>
 <div id="touch" class="hidden">
   <div class="stick" id="tStick"><i></i></div>
   <button class="tb big" data-t="jump" style="right:22px;bottom:30px">Jump</button>
@@ -134,6 +151,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   <div class="panel wide">
     <div class="brand"><img src="logo.png" alt=""><h1>POWDER<span>RUSH</span></h1></div>
     <p class="tag">Thirteen mountains and an endless run. Flips, corks, grabs, rails and boxes. Pick a run and send it.</p>
+    <div id="daily"></div>
     <div id="maps" class="grid"></div>
     <div class="row"><button id="bShop" class="pri">Shop</button><button id="bAcct">Log in</button><button id="bAdmin" class="hidden">Admin</button><button id="bSet">Settings</button><button id="bHow">Controls &amp; tricks</button></div>
     <p id="who" style="color:var(--mut);font-size:13px;margin:12px 0 0"></p>
@@ -155,7 +173,8 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   <div class="panel">
     <h2 id="rTitle">Run complete</h2>
     <div id="rStats"></div>
-    <div class="row"><button class="pri" data-act="restart">Ride again</button><button data-act="next">Next mountain</button><button data-act="menu">Menu</button></div>
+    <p id="rRank" role="status"></p>
+    <div class="row"><button class="pri" data-act="restart">Ride again</button><button data-act="rlb">Leaderboard</button><button data-act="next">Next mountain</button><button data-act="menu">Menu</button></div>
   </div>
 </div>
 
@@ -192,7 +211,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <h2 id="preName"></h2>
     <p id="preDesc" style="color:var(--mut);font-size:14px;margin:0 0 6px"></p>
     <div id="preList"></div>
-    <div class="row"><button class="pri" data-act="go">Start run</button><button data-act="close">Back</button></div>
+    <div class="row"><button class="pri" data-act="go">Start run</button><button data-act="lb">Leaderboard</button><button data-act="close">Back</button></div>
   </div>
 </div>
 
@@ -223,6 +242,15 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   </div>
 </div>
 
+<div id="lb" class="ov hidden">
+  <div class="panel wide">
+    <h2 id="lbName">Leaderboard</h2>
+    <p id="lbMsg" style="font-size:13px;color:var(--mut);margin:0 0 10px"></p>
+    <div id="lbList"></div>
+    <div class="row"><button class="pri" data-act="close">Done</button></div>
+  </div>
+</div>
+
 <div id="admin" class="ov hidden">
   <div class="panel wide">
     <h2>Admin</h2>
@@ -230,6 +258,11 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <input id="admQ" type="search" placeholder="Filter by username" aria-label="Filter players">
     <div class="adm" style="color:var(--ice);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:8px"><span>Username</span><span>Coins</span><span></span><span></span><span></span></div>
     <div id="admList"></div>
+    <div id="annRow" class="hidden">
+      <h3>Announcement</h3>
+      <p style="font-size:13px;color:var(--mut);margin:0 0 6px">Shows at the top of the screen for everyone with the game open, in a run or in the menus. Only the owner can send one.</p>
+      <div class="row" style="margin-top:0"><input id="annMsg" type="text" maxlength="280" placeholder="Message to everyone playing" aria-label="Announcement" style="flex:1;min-width:200px"><button data-act="announce">Send to everyone</button></div>
+    </div>
     <div class="row"><button class="pri" data-act="close">Done</button></div>
   </div>
 </div>
@@ -744,7 +777,7 @@ const TOD=[null,
   {sky:[0x4aa3ff,0xdff1ff],fog:0xdcefff,sun:1.05,sunCol:0xffffff,hemi:.75,mtn:0xa9c3e0},
   {sky:[0x34407e,0xff9259],fog:0xffbf96,sun:.95,sunCol:0xff8c4a,hemi:.55,mtn:0x8d6f8f,sunDir:[-70,14,40]},
   {sky:[0x050a1a,0x1b2a4a],fog:0x111a30,sun:.35,sunCol:0x9fb8ff,hemi:.28,mtn:0x23314f,night:true}];
-function loadMap(i){mapIdx=i;const base=MAPS[i],pr=preFor(base),t=TOD[pr.tod|0]||null,sn=clamp(pr.snow|0,0,3);
+function loadMap(i,ov){mapIdx=i;const base=MAPS[i],pr=ov||preFor(base),t=TOD[pr.tod|0]||null,sn=clamp(pr.snow|0,0,3);
   M=Object.assign({},base,{snowAmt:sn,lamp:!!pr.lamp});let fog=base.fog.slice();
   if(t){Object.assign(M,{sky:t.sky,sun:t.sun,sunCol:t.sunCol,hemi:t.hemi,mtn:t.mtn,night:!!t.night,sunDir:t.sunDir});const k=t.night&&!base.night?.4:!t.night&&base.night?2.8:1;fog=[t.fog,fog[1]*k,fog[2]*k]}
   // falling snow thickens the air: shorter, greyer fog, a greyer sky and a weaker sun
@@ -757,10 +790,11 @@ function loadMap(i){mapIdx=i;const base=MAPS[i],pr=preFor(base),t=TOD[pr.tod|0]|
   setSnow();$('hMap').textContent=M.name;}
 function restart(){
   if(ACC.banned){toast('This account is banned from playing');return}
+  dropRun();
   if(M.endless&&(!chunks.length||chunks[0].z1!==CH))buildWorld(M);
   const z=5;P.grind=null;P.pos.set(0,H(0,z),z);P.vel.set(0,0,3);P.heading.set(0,0,1);P.grounded=true;P.crashed=0;P.switch=false;P.charge=0;P.air=0;P.trick.identity();
   normalAt(0,z);basisQ(_a.set(0,0,1).addScaledVector(_n,-_n.z).normalize(),_n.clone(),P.base);P.rq.copy(P.base);
-  Object.assign(run,{coins:0,score:0,time:0,finished:false,finT:0,crashes:0,maxAir:0,topSpeed:0});for(const c of coins){c.taken=false;c.x=c.ox;c.y=c.oy;c.z=c.oz}trHist.length=0;run.combo={n:0,pts:0,t:0,names:[]};
+  Object.assign(run,{coins:0,score:0,time:0,finished:false,finT:0,crashes:0,maxAir:0,topSpeed:0});for(const c of coins){c.taken=false;c.x=c.ox;c.y=c.oy;c.z=c.oz}trHist.length=0;run.combo={n:0,pts:0,t:0,names:[]};startRun();
   run.best=(load('powder.best',{})[M.id]||{}).score||0;$('pops').innerHTML='';camDir.set(0,0,1);
   setState('play');
 }
@@ -845,7 +879,7 @@ function step(dt){
     if(P.pos.y<h){P.pos.y=h;const n=normalAt(P.pos.x,P.pos.z);const vn=P.vel.dot(n);if(vn<0)P.vel.addScaledVector(n,-vn*1.3);P.vel.multiplyScalar(1-2.8*dt)}
     if(P.crashed<=0){if(M.endless&&run.crashes>=3){finish();return}respawn()}return;
   }
-  if(!run.finished)run.time+=dt;
+  if(!run.finished){run.time+=dt;recGhost()}
   if(!run.finished&&P.pos.z>M.len){run.finished=true;bankCombo();pop('FINISH',fmt(run.time));fanfare()}
   const steer=steerIn();
   if(P.grind)grindStep(dt,g);
@@ -1028,17 +1062,18 @@ function updateHUD(){
 }
 
 /* ---------------- states & menus ---------------- */
-const OV=['menu','pause','results','settings','how','shop','prerun','acct','admin'];
+const OV=['menu','pause','results','settings','how','shop','prerun','acct','admin','lb'];
 let overlayStack=[];
 function show(id){for(const o of OV)$(o).classList.toggle('hidden',o!==id)}
-function setState(s){state=s;overlayStack.length=0;$('hud').classList.toggle('hidden',s==='menu');
+function setState(s){if(s==='menu')dropRun();state=s;overlayStack.length=0;$('hud').classList.toggle('hidden',s==='menu');
   if(s==='menu'){show('menu');renderMaps()}else if(s==='pause')show('pause');else if(s==='play'){show(null);last=performance.now()}else if(s==='finish')show('results')}
 function openOverlay(id){overlayStack.push(OV.find(o=>!$(o).classList.contains('hidden'))||null);show(id);if(id==='settings'){renderSettings();renderBinds()}if(id==='how')renderHow();if(id==='shop')renderShop();if(id==='acct')renderAcct();if(id==='admin')startAdmin()}
 function closeOverlay(){rebinding=null;ACC.gate=false;const prev=overlayStack.pop();show(prev||null);if(!prev&&state==='pause')show('pause')}
 function finish(){
   state='finish';const best=load('powder.best',{}),b=best[M.id]||{},sc=Math.round(run.score),dist=Math.max(0,Math.round(P.pos.z)),nb=sc>(b.score||0),nt=!M.endless&&(!b.time||run.time<b.time),nd=M.endless&&dist>(b.dist||0);
   if(nb||nt||nd){best[M.id]={score:Math.max(sc,b.score||0),time:nt?run.time:b.time,dist:Math.max(dist,b.dist||0)};save('powder.best',best)}
-  const bonus=Math.floor(sc/1000)+(M.endless?Math.floor(dist/100):0);W.coins+=bonus;saveW();
+  let bonus=Math.floor(sc/1000)+(M.endless?Math.floor(dist/100):0);$('rRank').textContent=RK.live?'':rankWhy()||'Log in to put your runs on the leaderboard.';
+  if(RK.live){W.coins=Math.max(0,W.coins-run.coins);RK.live=false;bonus=0;submitRun(sc,dist,!rankWhy())}else{W.coins+=bonus;saveW()}
   $('rTitle').textContent=nb&&sc>0?'New best!':M.endless?'Run over':'Run complete';
   $('rStats').innerHTML='';
   for(const [k,v,hi] of [['Score',sc.toLocaleString(),nb&&sc>0],M.endless?['Distance',dist+' m',nd]:['Time',fmt(run.time),nt],['Best score',Math.max(sc,b.score||0).toLocaleString()],['Top speed',Math.round(run.topSpeed*3.6)+' km/h'],['Longest air',run.maxAir.toFixed(1)+' s'],['Wipeouts',run.crashes],['Coins',run.coins+(bonus?' + '+bonus+' bonus':'')]]){
@@ -1046,7 +1081,7 @@ function finish(){
   setState('finish');
 }
 const ART=['linear-gradient(160deg,#4aa3ff,#dff1ff 70%,#fff)','linear-gradient(160deg,#5d7fa6,#c9d8e8 60%,#1f5233)','linear-gradient(160deg,#2f86ff,#cfe9ff 60%,#ff6b2c)','linear-gradient(160deg,#ff8a5b,#ffe0b8 65%,#fff)','linear-gradient(160deg,#3f7fd9,#d3e6ff 55%,#8fb9ff)','linear-gradient(160deg,#050a1a,#1b2a4a 65%,#3a4a70)','linear-gradient(160deg,#2f6fd0,#bfe6ff 60%,#e9fbff)','linear-gradient(160deg,#5d86c4,#e6eef7 60%,#2c4a33)','linear-gradient(160deg,#3a8bf0,#d9ecff 55%,#7a9cc6)','linear-gradient(160deg,#ff7eb3,#ffe3f0 60%,#ff4d3d)','linear-gradient(160deg,#1f6fe0,#cfe6ff 55%,#ffd23f)','linear-gradient(160deg,#2a3f7a,#f2a07b 60%,#7fb6d8)','linear-gradient(160deg,#041a1f,#0f5a52 55%,#7dffc4)','linear-gradient(160deg,#8338ec,#3a86ff 55%,#dff1ff)'];
-function renderMaps(){const best=load('powder.best',{}),g=$('maps');g.innerHTML='';setWho();$('bShop').textContent='Shop · ◉ '+W.coins;
+function renderMaps(){const best=load('powder.best',{}),g=$('maps');g.innerHTML='';renderDaily();setWho();$('bShop').textContent='Shop · ◉ '+W.coins;
   MAPS.forEach((m,i)=>{const b=document.createElement('button');b.className='card';const bs=best[m.id];
     b.innerHTML=`<div class="art" style="background:${ART[i]}"><b>${'◆'.repeat(m.diff)}${'◇'.repeat(5-m.diff)}</b></div><div class="body"><div class="nm"></div><div class="ds"></div><div class="bs"></div></div>`;
     b.querySelector('.nm').textContent=m.name;b.querySelector('.ds').textContent=m.desc+(m.endless?'':' '+m.len+' m.');b.querySelector('.bs').textContent=bs?(m.endless?`Best ${bs.score.toLocaleString()} · ${bs.dist||0} m`:`Best ${bs.score.toLocaleString()} · ${fmt(bs.time)}`):'Not ridden yet';
@@ -1060,7 +1095,9 @@ function renderPre(){const m=MAPS[preIdx],p=preFor(m),L=$('preList');$('preName'
   const set=(k,v)=>{S.pre=Object.assign({},S.pre,{[m.id]:Object.assign(preFor(m),{[k]:v})});saveS()};
   for(const [k,label,opts] of [['tod','Time of day',TOD_N],['snow','Snowfall',SNOW_LV]]){const row=document.createElement('label');row.className='set';const sp=document.createElement('span');sp.textContent=label;
     const sl=document.createElement('select');opts.forEach((o,j)=>sl.add(new Option(o,j)));sl.value=p[k];sl.onchange=()=>set(k,+sl.value);row.append(sp,sl);L.appendChild(row)}
-  const row=document.createElement('label');row.className='set';const sp=document.createElement('span');sp.textContent='Carry a flashlight';const cb=document.createElement('input');cb.type='checkbox';cb.checked=p.lamp;cb.onchange=()=>set('lamp',cb.checked);row.append(sp,cb);L.appendChild(row)}
+  const row=document.createElement('label');row.className='set';const sp=document.createElement('span');sp.textContent='Carry a flashlight';const cb=document.createElement('input');cb.type='checkbox';cb.checked=p.lamp;cb.onchange=()=>set('lamp',cb.checked);row.append(sp,cb);L.appendChild(row);
+  {const r=document.createElement('label');r.className='set';const s2=document.createElement('span');s2.textContent='Ghost riders';const sl=document.createElement('select');['Off','My best run','Leader','Top 3'].forEach((o,j)=>sl.add(new Option(o,j)));sl.value=S.ghost|0;sl.onchange=()=>{S.ghost=+sl.value;saveS()};r.append(s2,sl);L.appendChild(r)}
+  const n=document.createElement('p');n.style.cssText='font-size:13px;margin:10px 0 0;color:'+(defPhys()?'#7dffb0':'#ffd23f');n.textContent=defPhys()?'Default physics: this run can go on the leaderboard (no slow motion).':'Custom gravity, trick speed or turn speed: this run is not ranked. Set them back to 1.00 in Settings to rank.';L.appendChild(n)}
 const SET_UI=[['Gameplay'],['landing','Landing tolerance','range',25,80,1,v=>v+'°'],['assist','Rotation assist (eases rotations to a clean finish)','check'],['trickSpeed','Trick rotation speed','range',.5,1.8,.05,v=>v.toFixed(2)+'×'],['slowmo','Slow-motion speed','range',.15,.7,.05,v=>Math.round(v*100)+'%'],
   ['sens','Turn sensitivity','range',.5,2,.05,v=>v.toFixed(2)+'×'],['gravity','Gravity','range',.5,1.5,.05,v=>v.toFixed(2)+' g'],['invert','Invert flip keys','check'],
   ['Controls'],['touch','On-screen touch controls','select',['Auto','On','Off']],['Camera'],['cam','Camera mode','select',['Chase','Far','Helmet']],['camDist','Chase distance','range',4,12,.5,v=>v+' m'],['fov','Field of view','range',55,100,1,v=>v+'°'],
@@ -1085,8 +1122,10 @@ function renderBinds(){const L=$('bindList');L.innerHTML='';
 function renderHow(){const L=$('howKeys');L.innerHTML='';for(const k in DEF_KEYS){const d=document.createElement('div');d.innerHTML=S.keys[k].map(c=>'<kbd></kbd>').join('');[...d.children].forEach((e,i)=>e.textContent=keyName(S.keys[k][i]));const t=document.createElement('div');t.textContent=KEY_LABEL[k];L.append(d,t)}}
 document.addEventListener('click',e=>{if(e.target.closest('.ov button'))clickS();const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='resume')setState('play');else if(a==='restart')restart();else if(a==='menu')setState('menu');
-  else if(a==='next'){loadMap((mapIdx+1)%MAPS.length);restart()}
-  else if(a==='go'){loadMap(preIdx);restart()}else if(a==='claim')claimName();else if(a==='login'||a==='signup'||a==='forgot')authAct(a);else if(a.startsWith('oauth-'))oauth(a.slice(6));else if(a==='logout')logOut();else if(a==='setpw')setPw();
+  else if(a==='next'){RK.daily=false;RK.race=null;loadMap((mapIdx+1)%MAPS.length);restart()}
+  else if(a==='go'){RK.daily=false;RK.race=null;loadMap(preIdx);restart()}
+  else if(a==='lb')openLb('ski:'+MAPS[preIdx].id,MAPS[preIdx].name,preIdx);else if(a==='rlb')openLb(RK.board,(RK.daily?'Daily · ':'')+M.name,mapIdx);
+  else if(a==='daily'){RK.race=null;startDaily()}else if(a==='dailylb'){const D=dailyInfo();openLb('daily:'+D.day,'Daily · '+D.m.name,D.i)}else if(a==='announce')announce();else if(a==='claim')claimName();else if(a==='login'||a==='signup'||a==='forgot')authAct(a);else if(a.startsWith('oauth-'))oauth(a.slice(6));else if(a==='logout')logOut();else if(a==='setpw')setPw();
   else if(a==='settings')openOverlay('settings');else if(a==='how')openOverlay('how');else if(a==='close')closeOverlay();
   else if(a==='resetKeys'){S.keys=JSON.parse(JSON.stringify(DEF_KEYS));saveS();renderBinds()}
   else if(a==='resetAll'){const k=S.keys;S=Object.assign({},DEF,{keys:k});applyS();renderSettings()}});
@@ -1116,6 +1155,71 @@ $('bSet').onclick=()=>openOverlay('settings');$('bHow').onclick=()=>openOverlay(
 $('hHint').textContent='';
 function hint(){$('hHint').textContent=`${keyName(S.keys.pause[0])} pause · ${keyName(S.keys.camera[0])} camera · ${keyName(S.keys.restart[0])} restart`}
 
+/* ---------------- ranked runs, ghosts, daily challenge, announcements ---------------- */
+// A logged-in run gets a one-use token from the server; at the finish submit_run checks it is plausible, then pays the coins and ranks it.
+// Coins picked up during the run only count once the server accepts the run.
+const RK={board:'',tokP:null,live:false,slow:false,daily:false,race:null,lbl:''},GH={f:[],next:0,list:[],gen:0,MAX:1800},_gq=new Q4(),_gq2=new Q4();
+const defPhys=()=>[S.gravity,S.trickSpeed,S.sens].every(v=>Math.abs(v-1)<.001);
+const rankWhy=()=>!defPhys()?'Custom physics: not ranked.':RK.slow?'Slow motion used: not ranked.':'';
+const rankLabel=()=>!ACC.me?'GUEST · NOT RANKED':rankWhy()?(RK.slow&&defPhys()?'SLOW-MO · NOT RANKED':'CUSTOM · NOT RANKED'):'RANKED';
+function dropRun(){if(RK.live){W.coins=Math.max(0,W.coins-run.coins);RK.live=false;saveW()}}
+function startRun(){GH.f=[];GH.next=0;RK.slow=false;RK.board=RK.daily?'daily:'+dailyInfo().day:'ski:'+M.id;RK.live=!!(ACC.me&&ACC.db&&!ACC.banned);RK.tokP=null;
+  if(RK.live)RK.tokP=ACC.db.rpc('start_run',{p_board:RK.board}).then(r=>{if(r.error)throw r.error;return r.data}).catch(e=>{toast('Run not connected to the server: '+(e.message||e));return null});
+  attachGhosts()}
+// 10 samples a second of position and rotation, rounded to small ints; this is both the ghost and the path the server checks
+function recGhost(){if(run.time<GH.next||GH.f.length>=GH.MAX*7)return;GH.next+=.1;const q=P.rq,r=Math.round;GH.f.push(r(P.pos.x*10),r(P.pos.y*10),r(P.pos.z*10),r(q.x*1000),r(q.y*1000),r(q.z*1000),r(q.w*1000))}
+function ghostAt(f,t,pos,q){const n=f.length/7;if(!n)return false;const i=clamp(Math.floor(t*10),0,n-1),j=Math.min(i+1,n-1),a=clamp(t*10-i,0,1),o=i*7,p=j*7;
+  pos.set(f[o]+(f[p]-f[o])*a,f[o+1]+(f[p+1]-f[o+1])*a,f[o+2]+(f[p+2]-f[o+2])*a).multiplyScalar(.1);
+  q.copy(_gq.set(f[o+3],f[o+4],f[o+5],f[o+6]).normalize()).slerp(_gq2.set(f[p+3],f[p+4],f[p+5],f[p+6]).normalize(),a);return true}
+function clearGhosts(){for(const g of GH.list){scene.remove(g.m,g.l);g.m.traverse(o=>{if(o.material)o.material.dispose()});g.l.material.map.dispose();g.l.material.dispose()}GH.list.length=0}
+function addGhost(f,name){const s=buildSkier();s.g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false}});
+  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 30px system-ui,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.65)';x.fillStyle='#fff';x.strokeText(name,128,42);x.fillText(name,128,42);
+  const l=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false}));l.scale.set(2.6,.65,1);scene.add(s.g,l);GH.list.push({f,m:s.g,l})}
+function updGhosts(){const on=state!=='menu';for(const g of GH.list){const ok=on&&ghostAt(g.f,run.time,g.m.position,g.m.quaternion);g.m.visible=g.l.visible=ok;if(ok){g.l.position.copy(g.m.position);g.l.position.y+=2.5}}}
+// ghosts: chosen in the run setup (yours, the leader, the top 3), or one rider picked on the leaderboard
+async function attachGhosts(){clearGhosts();const gen=++GH.gen,mode=S.ghost|0;if(!ACC.db||!RK.race&&!mode||mode===1&&!RK.race&&!ACC.id)return;
+  let q=ACC.db.from('scores').select('player_id,ghost,players(username)').eq('board',RK.board).not('ghost','is',null);
+  q=RK.race?q.eq('player_id',RK.race):mode===1?q.eq('player_id',ACC.id):q.order('score',{ascending:false}).order('time_ms').limit(mode===2?1:3);
+  const {data,error}=await q;if(error||gen!==GH.gen)return;
+  for(const r of data||[])if(Array.isArray(r.ghost)&&r.ghost.length%7===0)addGhost(r.ghost,(r.players&&r.players.username||'ghost')+(r.player_id===ACC.id?' (you)':''))}
+async function submitRun(sc,dist,ranked){const el=$('rRank');el.textContent='Checking your run…';
+  // a queued save of the old coin total must not land after the reward and undo it
+  clearTimeout(cTimer);while(cBusy)await new Promise(r=>setTimeout(r,100));
+  try{const tok=await RK.tokP;if(!tok)throw new Error('the run was not connected to the server');
+    const {data,error}=await ACC.db.rpc('submit_run',{p_token:tok,p_map:M.id,p_score:sc,p_time_ms:Math.round(run.time*1000),p_coins:run.coins,p_dist:dist,p_frames:GH.f,p_ranked:ranked});if(error)throw error;
+    W.coins=data.coins;saveW();if(data.daily)save('powder.daily',dailyInfo().day);
+    el.textContent=(data.rank?'Ranked #'+data.rank+(RK.daily?' on today\'s daily':' on '+M.name)+'.':rankWhy())+' +'+data.award+' coins'+(data.daily?' · daily challenge complete, +150 included!':'.')}
+  catch(e){el.textContent='Run not counted: '+(e.message||e)+'. Coins from this run were not added.'}}
+// daily challenge: the same mountain and conditions for everyone, picked from the UTC date; keep in step with daily_map() in schema.sql
+const DAILY0=Date.UTC(2026,0,1);
+function dailyInfo(){const d=new Date(),n=Math.floor((Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-DAILY0)/864e5),i=((n%13)+13)%13,m=MAPS[i],tod=1+((n%4)+4)%4;
+  return {day:new Date(DAILY0+n*864e5).toISOString().slice(0,10),i,m,target:2000+1000*m.diff,tod,snow:((n>>2)%4+4)%4,lamp:tod===4}}
+function startDaily(){const D=dailyInfo();RK.daily=true;loadMap(D.i,{tod:D.tod,snow:D.snow,lamp:D.lamp});restart()}
+function renderDaily(){const D=dailyInfo(),done=load('powder.daily','')===D.day,el=$('daily');
+  el.innerHTML='<div><small>Daily challenge · new one in <span id="dCount"></span></small><b></b><p></p></div><div class="row"><button class="pri" data-act="daily">Ride the daily</button><button data-act="dailylb">Leaderboard</button></div>';
+  el.querySelector('b').textContent=D.m.name+' · '+TOD_N[D.tod]+(D.snow?' · '+SNOW_LV[D.snow]+' snow':'')+(done?' · done ✓':'');
+  el.querySelector('p').textContent='Score '+D.target.toLocaleString()+' or more for +150 bonus coins, once a day when logged in. Everyone rides the same conditions.';dCount()}
+function dCount(){const e=$('dCount');if(!e)return;const s=Math.max(0,Math.floor((864e5-Date.now()%864e5)/1000));e.textContent=Math.floor(s/3600)+'h '+String(Math.floor(s/60)%60).padStart(2,'0')+'m'}
+setInterval(()=>{if(state==='menu')dCount()},20000);
+// leaderboard per map (and per daily): best ranked run of each player
+const LB={board:'',title:'',i:0};
+function openLb(board,title,i){Object.assign(LB,{board,title,i});openOverlay('lb');renderLb()}
+async function renderLb(){const L=$('lbList'),msg=$('lbMsg'),b=LB.board;$('lbName').textContent=LB.title+' · Leaderboard';L.innerHTML='';
+  if(!ACC.db){msg.textContent='Leaderboards need the online account server.';return}msg.textContent='Loading…';
+  const {data,error}=await ACC.db.from('scores').select('player_id,score,time_ms,coins,players(username)').eq('board',b).order('score',{ascending:false}).order('time_ms').limit(100);
+  if(b!==LB.board)return;if(error){msg.textContent='Could not load the leaderboard: '+error.message;return}
+  msg.textContent=data.length?'Best run of each player, default physics only. Race a ghost to see how they got their spot.':'No ranked runs yet. Finish a run logged in with default physics to take first place.';
+  if(!data.length)return;
+  const row=(cells,cls)=>{const d=document.createElement('div');d.className='lbr'+(cls?' '+cls:'');for(const c of cells){const s=document.createElement('span');s.textContent=c;d.appendChild(s)}L.appendChild(d);return d};
+  row(['#','Player','Score','Time','Coins',''],'hd');
+  data.forEach((r,k)=>{const d=row([k+1,r.players&&r.players.username||'?',r.score.toLocaleString(),fmt(r.time_ms/1000),r.coins],r.player_id===ACC.id?'me':'');const c=d.appendChild(document.createElement('span'));
+    const g=document.createElement('button');g.textContent='Race ghost';g.onclick=()=>{RK.race=r.player_id;if(b.startsWith('daily:'))startDaily();else{RK.daily=false;loadMap(LB.i);restart()}};c.appendChild(g);
+    if(ACC.admin){const x=document.createElement('button');x.textContent='Remove';x.onclick=async()=>{const {error}=await ACC.db.from('scores').delete().eq('board',b).eq('player_id',r.player_id);if(error)toast('Could not remove: '+error.message);renderLb()};c.appendChild(x)}})}
+// owner announcements arrive live for everyone with the game open, guests included
+let annT=0;
+function showAnnounce(t){const e=$('announce');e.innerHTML='<small>Announcement</small><span></span>';e.lastChild.textContent=String(t||'').slice(0,280);e.classList.add('on');clickS();clearTimeout(annT);annT=setTimeout(()=>e.classList.remove('on'),10000)}
+async function announce(){const t=$('annMsg').value.trim();if(!t||!ACC.owner)return;const {error}=await ACC.db.from('announcements').insert({msg:t});if(error){toast('Could not send: '+error.message);return}$('annMsg').value='';toast('Sent to everyone playing')}
+
 /* ---------------- account: Supabase email + password login ---------------- */
 // Supabase Auth stores only password hashes, rate-limits guesses and checks the captcha on sign-up, login and reset.
 // The database rules (supabase/schema.sql) keep role, ban and coin grants admin-only, whatever this page sends.
@@ -1125,7 +1229,7 @@ const prog=()=>({own:W.own,gear:W.gear,outfit:W.outfit,trail:W.trail,grantT:W.gr
 function cloudSave(){if(!ACC.me||!ACC.db)return;clearTimeout(cTimer);cTimer=setTimeout(cloudPush,1500)}
 // shortcut: coins are reported by the game itself, so someone who edits the page can raise their own; move rewards to a server function if coins ever buy real things
 async function cloudPush(){if(!ACC.me)return;if(cBusy){cAgain=true;return}cBusy=true;
-  try{const {error}=await ACC.db.from('players').update({coins:W.coins,data:prog()}).eq('id',ACC.id);if(error)throw error}catch(e){if(!ACC.banned)toast('Could not save to your account')}
+  try{const {error}=await ACC.db.from('players').update({coins:W.coins-(RK.live?run.coins:0),data:prog()}).eq('id',ACC.id);if(error)throw error}catch(e){if(!ACC.banned)toast('Could not save to your account')}
   cBusy=false;if(cAgain){cAgain=false;cloudPush()}}
 // stored data is untrusted: take only well-formed fields
 function adopt(d){W.coins=Math.max(0,Math.floor(+d.coins||0));W.own=Array.isArray(d.own)?d.own.filter(x=>typeof x==='string'):[];if(!W.own.includes('none'))W.own.push('none');
@@ -1139,7 +1243,7 @@ function onRow(r){const first=!ACC.me;ACC.me=r;r.name=r.username;ACC.owner=r.rol
   if(first)adopt(Object.assign({},r.data,{coins:r.coins}));ACC.grant=typeof r.grant_coins==='number'?{coins:r.grant_coins,t:+r.grant_t}:null;applyGrant();
   if(ACC.banned&&state!=='menu')setState('menu');setWho();acctRefresh()}
 function setWho(){let t;if(!ACC.ready)t='Connecting account…';else if(!ACC.id)t='Guest · progress is saved in this browser';else if(!ACC.me)t='Logged in · pick a username to save progress';else t='Logged in as '+ACC.me.name+(ACC.owner?' · owner':ACC.admin?' · admin':'');
-  if(ACC.banned)t+=' · banned';$('who').textContent=t;$('bAdmin').classList.toggle('hidden',!ACC.admin);$('bAcct').textContent=ACC.me?ACC.me.name:ACC.id?'Account':'Log in'}
+  if(ACC.banned)t+=' · banned';$('who').textContent=t;$('bAdmin').classList.toggle('hidden',!ACC.admin);$('annRow').classList.toggle('hidden',!ACC.owner);$('bAcct').textContent=ACC.me?ACC.me.name:ACC.id?'Account':'Log in'}
 const acctErr=t=>{$('acctErr').textContent=t},authErr=t=>{$('authErr').textContent=t};
 const acctRefresh=()=>{if(!$('acct').classList.contains('hidden'))renderAcct()};
 function renderAcct(){const on=!!ACC.id;$('acctLogo').classList.toggle('hidden',!ACC.gate);$('bAcctClose').textContent=ACC.db&&!on?'Play as guest':'Done';$('authForm').classList.toggle('hidden',!ACC.db||on);$('acctForm').classList.toggle('hidden',!on);
@@ -1202,6 +1306,7 @@ async function initAccount(){
   if(CFG.turnstileSiteKey)loadJs('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit').then(()=>{const w=setInterval(()=>{if(window.turnstile){clearInterval(w);renderCaptcha()}},100)},()=>{});
   try{await loadJs('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')}catch(e){ACC.ready=true;setWho();toast('Could not reach the account server: playing as a guest');return}
   ACC.db=supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+  ACC.db.channel('announce').on('postgres_changes',{event:'INSERT',schema:'public',table:'announcements'},p=>showAnnounce(p.new.msg)).subscribe();
   // the callback must not await other Supabase calls itself (supabase-js deadlock), so hand off to the next tick
   ACC.db.auth.onAuthStateChange((ev,ses)=>{setTimeout(()=>onSession(ses),0)})}
 // admin panel: the button is hidden for players, and the database refuses their changes anyway
@@ -1236,6 +1341,8 @@ function admSave(p,name,coins){const patch={};
 (function selfTest(){const saved=M;M=MAPS[0];const k=M.kickers[0];
   console.assert(H(k[1],k[0]-.01)>H(k[1],k[0]+.01)+k[2]*.9,'kicker lip should drop');
   console.assert(normalAt(0,50).y>.9,'groomer normal should point up');
+  console.assert(MAPS.slice(0,13).map(m=>m.id).join()==='bunny,valley,park,bigair,pipe,night,glacier,back,moguls,rails,downhill,canyon,aurora','daily rotation must match daily_map() in schema.sql');
+  {const v=new V3(),q=new Q4();ghostAt([0,0,0,0,0,0,1000,10,20,30,0,0,0,1000],.05,v,q);console.assert(Math.abs(v.x-.5)<1e-9&&Math.abs(v.z-1.5)<1e-9&&Math.abs(q.w-1)<1e-9,'ghost interpolation')}
   ana.x=.5;console.assert(Math.abs(steerIn()-.6)<1e-9,'analog steer');ana.x=-.1;console.assert(steerIn()===0,'stick deadzone');ana.x=0;
   {const w={coins:50,own:[]};console.assert(buyItem({id:'x',price:40},w)==='ok'&&w.coins===10&&buyItem({id:'x',price:40},w)==='own'&&buyItem({id:'y',price:40},w)==='poor'&&w.coins===10,'shop buy')}
   {const j={x0:0,z0:0,x1:0,z1:10,dx:0,dz:10,L2:100,y0:1,y1:0,arc:0},q=jibAt(j,.2,5);console.assert(Math.abs(q.t-.5)<1e-9&&Math.abs(Math.abs(q.lat)-.2)<1e-9&&Math.abs(jibPt(j,.5,new V3()).y-.5)<1e-9,'jib projection')}
@@ -1254,6 +1361,7 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
   if(state==='play'){if(M.endless)ensureChunks(P.pos.z);accT+=sdt;let n=0;while(accT>=STEP&&n<12&&state==='play'){step(STEP);accT-=STEP;n++}if(n>=12)accT=0}
   if(state!=='menu')updateSkier(state==='play'?sdt:0);else{updateCoins(0);trail.visible=false;beam.visible=false}
   if(aur.visible)aurTex.offset.x+=dt*.006;
+  if(slowNow)RK.slow=true;updGhosts();{const t=rankLabel();if(t!==RK.lbl){RK.lbl=t;$('hRank').textContent=t;$('hRank').classList.toggle('on',t==='RANKED')}}
   SK.g.visible=state!=='menu';updateCamera(dt);updateHUD();renderer.render(scene,cam)}
 applyS();loadMap(0);hint();setState('menu');requestAnimationFrame(frame);
 // the game opens on the login screen; players already logged in skip past it, guests press Play as guest
