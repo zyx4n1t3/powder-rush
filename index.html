@@ -186,11 +186,21 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   <div class="panel">
     <h2>Account</h2>
     <p id="acctMsg" style="font-size:14px;line-height:1.5;color:#dce7f5;margin:0"></p>
+    <div id="authForm" class="hidden">
+      <label class="set"><span>Email</span><input id="aEmail" type="email" maxlength="254" autocomplete="email" spellcheck="false"></label>
+      <label class="set"><span>Password</span><input id="aPass" type="password" maxlength="72" autocomplete="current-password"></label>
+      <label class="set"><span>Username <small style="color:var(--mut)">(new accounts)</small></span><input id="aName" type="text" maxlength="16" autocomplete="username" spellcheck="false"></label>
+      <div id="captcha" style="margin-top:10px;min-height:0"></div>
+      <p id="authErr" style="font-size:13px;color:#ffd23f;min-height:18px;margin:8px 0 0" role="status"></p>
+      <p style="font-size:12px;color:var(--mut);margin:4px 0 0">Passwords need 6 or more characters. One username per account: 3–16 letters, numbers or _. New accounts confirm their email before the first login.</p>
+      <div class="row"><button class="pri" data-act="login">Log in</button><button data-act="signup">Create account</button><button data-act="forgot">Forgot password</button></div>
+    </div>
     <div id="acctForm" class="hidden">
       <label class="set"><span>Username</span><input id="uName" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
-      <p id="acctErr" style="font-size:13px;color:#ffd23f;min-height:18px;margin:8px 0 0"></p>
-      <p style="font-size:12px;color:var(--mut);margin:4px 0 0">Your Claude sign-in is your login, so there is no separate password to steal or guess, and bots need a real Claude account. One username per account: 3–16 letters, numbers or _.</p>
-      <div class="row"><button class="pri" data-act="claim">Save username</button></div>
+      <div class="row"><button class="pri" id="bClaim" data-act="claim">Save username</button></div>
+      <label class="set"><span>New password</span><input id="newPass" type="password" maxlength="72" autocomplete="new-password"></label>
+      <div class="row"><button data-act="setpw">Change password</button><button data-act="logout">Log out</button></div>
+      <p id="acctErr" style="font-size:13px;color:#ffd23f;min-height:18px;margin:8px 0 0" role="status"></p>
     </div>
     <div class="row"><button data-act="close">Done</button></div>
   </div>
@@ -199,7 +209,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 <div id="admin" class="ov hidden">
   <div class="panel wide">
     <h2>Admin</h2>
-    <p style="font-size:13px;color:var(--mut);margin:0 0 10px">Rename players, set their coins or ban them. New coin totals reach a player the next time their game is open. To make someone an admin, share this game with them as an Editor in claude.ai (Share menu).</p>
+    <p style="font-size:13px;color:var(--mut);margin:0 0 10px">Rename players, set their coins or ban them. New coin totals reach a player right away if their game is open, or the next time they play. The owner can make players admins.</p>
     <input id="admQ" type="search" placeholder="Filter by username" aria-label="Filter players">
     <div class="adm" style="color:var(--ice);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:8px"><span>Username</span><span>Coins</span><span></span><span></span><span></span></div>
     <div id="admList"></div>
@@ -238,6 +248,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="config.js"></script>
 <script>
 if(!window.THREE){document.body.innerHTML='<div id="err"><div><h2>Could not load 3D engine</h2><p>three.js failed to load from cdnjs. Check your connection and reload.</p></div></div>'}
 else (function(){
@@ -259,7 +270,7 @@ let S=Object.assign({},DEF,load('powder.settings',{}));
 S.keys=Object.assign({},DEF_KEYS,(load('powder.settings',{})||{}).keys||{});
 const saveS=()=>save('powder.settings',S);
 const W=Object.assign({coins:0,own:['none'],trail:'none',outfit:'classic',grantT:0},load('powder.wallet',{}));W.gear=Object.assign({skis:0,edges:0,boots:0,magnet:0},W.gear);
-const ACC={db:null,id:null,me:null,admin:false,ready:false,banned:false,grant:null,prompted:false};
+const ACC={db:null,id:null,user:null,me:null,admin:false,owner:false,ready:false,banned:false,grant:null};
 const saveW=()=>{save('powder.wallet',W);cloudSave()};
 const has=id=>W.own.includes(id);
 const TRAILS=[{id:'none',name:'No trail',price:0,desc:'Just your ski tracks.'},{id:'ice',name:'Ice',price:40,c:[0x8fd3ff,0xffffff],desc:'Cool blue streak.'},
@@ -1000,7 +1011,7 @@ function renderHow(){const L=$('howKeys');L.innerHTML='';for(const k in DEF_KEYS
 document.addEventListener('click',e=>{if(e.target.closest('.ov button'))clickS();const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='resume')setState('play');else if(a==='restart')restart();else if(a==='menu')setState('menu');
   else if(a==='next'){loadMap((mapIdx+1)%MAPS.length);restart()}
-  else if(a==='go'){loadMap(preIdx);restart()}else if(a==='claim')claimName();
+  else if(a==='go'){loadMap(preIdx);restart()}else if(a==='claim')claimName();else if(a==='login'||a==='signup'||a==='forgot')authAct(a);else if(a==='logout')logOut();else if(a==='setpw')setPw();
   else if(a==='settings')openOverlay('settings');else if(a==='how')openOverlay('how');else if(a==='close')closeOverlay();
   else if(a==='resetKeys'){S.keys=JSON.parse(JSON.stringify(DEF_KEYS));saveS();renderBinds()}
   else if(a==='resetAll'){const k=S.keys;S=Object.assign({},DEF,{keys:k});applyS();renderSettings()}});
@@ -1030,79 +1041,117 @@ $('bSet').onclick=()=>openOverlay('settings');$('bHow').onclick=()=>openOverlay(
 $('hHint').textContent='';
 function hint(){$('hHint').textContent=`${keyName(S.keys.pause[0])} pause · ${keyName(S.keys.camera[0])} camera · ${keyName(S.keys.restart[0])} restart`}
 
-/* ---------------- account: claude.ai sign-in + shared db ---------------- */
-// The login is the viewer's own Claude account (claude.use('user')): no passwords live in this page to steal, guess or phish,
-// and one Claude account is one player. Progress sits in players/<id>; db rules let only the owner and Editors change other rows.
-const NAME_RE=/^[A-Za-z0-9_]{3,16}$/;
-let cTimer=0,cBusy=false,cAgain=false;
+/* ---------------- account: Supabase email + password login ---------------- */
+// Supabase Auth stores only password hashes, rate-limits guesses and checks the captcha on sign-up, login and reset.
+// The database rules (supabase/schema.sql) keep role, ban and coin grants admin-only, whatever this page sends.
+const CFG=window.POWDER_CFG||{},NAME_RE=/^[A-Za-z0-9_]{3,16}$/,EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let cTimer=0,cBusy=false,cAgain=false,capId=null,capTok='',rowSub=null;
+const prog=()=>({own:W.own,gear:W.gear,outfit:W.outfit,trail:W.trail,grantT:W.grantT||0});
 function cloudSave(){if(!ACC.me||!ACC.db)return;clearTimeout(cTimer);cTimer=setTimeout(cloudPush,1500)}
-async function cloudPush(){if(cBusy){cAgain=true;return}cBusy=true;
-  try{await ACC.db.doc('players/'+ACC.id).update({coins:W.coins,own:W.own,gear:W.gear,outfit:W.outfit,trail:W.trail,grantT:W.grantT||0,t:Date.now()})}catch(e){toast('Could not save to your account')}
+// shortcut: coins are reported by the game itself, so someone who edits the page can raise their own; move rewards to a server function if coins ever buy real things
+async function cloudPush(){if(!ACC.me)return;if(cBusy){cAgain=true;return}cBusy=true;
+  try{const {error}=await ACC.db.from('players').update({coins:W.coins,data:prog()}).eq('id',ACC.id);if(error)throw error}catch(e){if(!ACC.banned)toast('Could not save to your account')}
   cBusy=false;if(cAgain){cAgain=false;cloudPush()}}
-// shared data is untrusted: take only well-formed fields
+// stored data is untrusted: take only well-formed fields
 function adopt(d){W.coins=Math.max(0,Math.floor(+d.coins||0));W.own=Array.isArray(d.own)?d.own.filter(x=>typeof x==='string'):[];if(!W.own.includes('none'))W.own.push('none');
   const g=d.gear||{};for(const k of GEAR)W.gear[k.id]=clamp(Math.floor(+g[k.id]||0),0,k.price.length);
   W.trail=TRAILS.some(t=>t.id===d.trail)?d.trail:'none';W.outfit=OUTFITS.some(o=>o.id===d.outfit)?d.outfit:'classic';W.grantT=+d.grantT||0;
   save('powder.wallet',W);applyOutfit();if(state==='menu')renderMaps()}
 function applyGrant(){const g=ACC.grant;if(!g||!ACC.me||typeof g.coins!=='number'||!(g.t>(W.grantT||0)))return;
   W.coins=Math.max(0,Math.floor(g.coins));W.grantT=g.t;saveW();toast('An admin set your coins to '+W.coins);if(state==='menu')renderMaps()}
-function setWho(){let t;if(!ACC.ready)t='Connecting account…';else if(!ACC.db)t='Guest · progress is saved in this browser';else if(!ACC.me)t='Signed in · pick a username to save progress';else t='Signed in as '+ACC.me.name+(ACC.admin?' · admin':'');
-  if(ACC.banned)t+=' · banned';$('who').textContent=t;$('bAdmin').classList.toggle('hidden',!(ACC.admin&&ACC.db));$('bAcct').textContent=ACC.me&&typeof ACC.me.name==='string'?ACC.me.name:ACC.db?'Log in':'Saved progress'}
-const acctErr=t=>{$('acctErr').textContent=t};
-function renderAcct(){const f=$('acctForm');
-  if(!ACC.db){$('acctMsg').textContent=ACC.ready?'You are playing as a guest. Coins, unlocks and settings are saved automatically in this browser on this device. No account is required. Progress does not sync between devices and will be lost if you clear this site’s browser data.':'Connecting to your account…';f.classList.add('hidden');return}
-  f.classList.remove('hidden');if(document.activeElement!==$('uName'))$('uName').value=ACC.me&&typeof ACC.me.name==='string'?ACC.me.name:'';
-  $('acctMsg').textContent=ACC.me?'Signed in with your Claude account as '+ACC.me.name+'. You can change your username here.':'You are signed in with your Claude account. Pick a username to save your coins, gear and unlocks online.'}
-async function claimName(){if(!ACC.db)return;const n=$('uName').value.trim();
+// one handler for this player's row, whether it came from login, sign-up or a live update
+function onRow(r){const first=!ACC.me;ACC.me=r;r.name=r.username;ACC.owner=r.role==='owner';ACC.admin=ACC.owner||r.role==='admin';ACC.banned=!!r.banned;
+  if(first)adopt(Object.assign({},r.data,{coins:r.coins}));ACC.grant=typeof r.grant_coins==='number'?{coins:r.grant_coins,t:+r.grant_t}:null;applyGrant();
+  if(ACC.banned&&state!=='menu')setState('menu');setWho();acctRefresh()}
+function setWho(){let t;if(!ACC.ready)t='Connecting account…';else if(!ACC.id)t='Guest · progress is saved in this browser';else if(!ACC.me)t='Logged in · pick a username to save progress';else t='Logged in as '+ACC.me.name+(ACC.owner?' · owner':ACC.admin?' · admin':'');
+  if(ACC.banned)t+=' · banned';$('who').textContent=t;$('bAdmin').classList.toggle('hidden',!ACC.admin);$('bAcct').textContent=ACC.me?ACC.me.name:ACC.id?'Account':'Log in'}
+const acctErr=t=>{$('acctErr').textContent=t},authErr=t=>{$('authErr').textContent=t};
+const acctRefresh=()=>{if(!$('acct').classList.contains('hidden'))renderAcct()};
+function renderAcct(){const on=!!ACC.id;$('authForm').classList.toggle('hidden',!ACC.db||on);$('acctForm').classList.toggle('hidden',!on);
+  if(!ACC.db){$('acctMsg').textContent=ACC.ready?'Online accounts are not set up on this copy of the game, so you are playing as a guest: progress is saved in this browser only.':'Connecting…';return}
+  if(!on){if(!$('acctMsg').dataset.keep)$('acctMsg').textContent='Log in to keep your coins, gear and unlocks online, or create a free account. As a guest, progress stays in this browser.';renderCaptcha();return}
+  const meta=ACC.user.user_metadata||{};if(document.activeElement!==$('uName'))$('uName').value=ACC.me?ACC.me.name:typeof meta.username==='string'?meta.username:'';
+  $('acctMsg').textContent=ACC.me?'Logged in as '+ACC.me.name+' ('+ACC.user.email+').':'Logged in as '+ACC.user.email+'. Pick a username to save your progress online.';
+  $('bClaim').textContent=ACC.me?'Change username':'Save username'}
+const nameErr=e=>e&&e.code==='23505'?'That username is taken':'Could not save: '+(e&&e.message||'try again');
+async function createRow(n){const {data,error}=await ACC.db.from('players').insert({id:ACC.id,username:n,coins:W.coins,data:prog()}).select().single();
+  if(error){acctErr(nameErr(error));return false}onRow(data);toast('Logged in as '+n);return true}
+async function claimName(){if(!ACC.id)return;const n=$('uName').value.trim();
   if(!NAME_RE.test(n)){acctErr('Use 3–16 letters, numbers or _');return}
   if(ACC.me&&ACC.me.name===n){acctErr('That is already your username');return}
-  acctErr('Checking…');const lower=n.toLowerCase();
-  try{const q=await ACC.db.collection('players').where('lower','==',lower).get();
-    if(q.docs.some(d=>d.id!==ACC.id)){acctErr('That username is taken');return}
-    // shortcut: two players claiming one name in the same instant can both get it (no transactions here); an admin can rename one
-    const d={name:n,lower,coins:W.coins,own:W.own,gear:W.gear,outfit:W.outfit,trail:W.trail,grantT:W.grantT||0,t:Date.now()};
-    if(ACC.me)await ACC.db.doc('players/'+ACC.id).update({name:n,lower});else await ACC.db.doc('players/'+ACC.id).set(d);
-    ACC.me=Object.assign({},ACC.me||d,{name:n,lower});acctErr('');renderAcct();setWho();toast('Signed in as '+n)}
-  catch(e){acctErr('Could not save. The owner may need to share this game with you so you can save progress.')}}
+  acctErr('Saving…');if(!ACC.me){if(await createRow(n))acctErr('');return}
+  const {error}=await ACC.db.from('players').update({username:n}).eq('id',ACC.id);if(error){acctErr(nameErr(error));return}
+  ACC.me.name=ACC.me.username=n;acctErr('');renderAcct();setWho();toast('Username changed to '+n)}
 $('uName').addEventListener('keydown',e=>{if(e.key==='Enter')claimName()});
+$('aPass').addEventListener('keydown',e=>{if(e.key==='Enter')authAct('login')});
+// bot check: Cloudflare Turnstile; Supabase verifies each token server-side, and a token works once
+function renderCaptcha(){if(!CFG.turnstileSiteKey||capId!==null||!window.turnstile||$('authForm').classList.contains('hidden'))return;
+  capId=turnstile.render('#captcha',{sitekey:CFG.turnstileSiteKey,theme:'dark',callback:t=>{capTok=t},'expired-callback':()=>{capTok=''}})}
+function capReset(){capTok='';if(capId!==null&&window.turnstile)turnstile.reset(capId)}
+async function authAct(kind){if(!ACC.db)return;const email=$('aEmail').value.trim(),pw=$('aPass').value,here=location.origin+location.pathname,msg=$('acctMsg');
+  if(!EMAIL_RE.test(email)){authErr('Enter a valid email');return}
+  if(kind!=='forgot'&&pw.length<6){authErr('Passwords need at least 6 characters');return}
+  if(CFG.turnstileSiteKey&&!capTok){authErr('Finish the bot check first');return}
+  const captchaToken=capTok||undefined;let r;authErr('…');
+  try{if(kind==='login')r=await ACC.db.auth.signInWithPassword({email,password:pw,options:{captchaToken}});
+    else if(kind==='signup'){const n=$('aName').value.trim();
+      if(!NAME_RE.test(n)){authErr('Pick a username: 3–16 letters, numbers or _');return}
+      const free=await ACC.db.rpc('username_free',{n});if(free.error)throw free.error;if(!free.data){authErr('That username is taken');return}
+      r=await ACC.db.auth.signUp({email,password:pw,options:{captchaToken,data:{username:n},emailRedirectTo:here}});
+      if(!r.error&&!r.data.session){msg.textContent='Almost done: open the link we sent to '+email+', then log in here.';msg.dataset.keep=1}}
+    else{r=await ACC.db.auth.resetPasswordForEmail(email,{captchaToken,redirectTo:here});
+      if(!r.error){msg.textContent='If that email has an account, a reset link is on its way. The link logs you in so you can set a new password.';msg.dataset.keep=1}}}
+  catch(e){r={error:e}}
+  capReset();authErr(r.error?r.error.message||'Something went wrong, try again':'');if(!r.error)$('aPass').value=''}
+async function setPw(){const pw=$('newPass').value;if(pw.length<6){acctErr('Passwords need at least 6 characters');return}
+  const {error}=await ACC.db.auth.updateUser({password:pw});acctErr(error?error.message:'');if(!error){$('newPass').value='';toast('Password changed')}}
+// logging out forgets this browser's copy so the next player on it starts fresh
+async function logOut(){clearTimeout(cTimer);await cloudPush();await ACC.db.auth.signOut();localStorage.removeItem('powder.wallet');location.reload()}
+async function onSession(ses){const u=ses&&ses.user||null;ACC.ready=true;
+  if((u&&u.id)===ACC.id){ACC.user=u||ACC.user;setWho();return}
+  if(rowSub){ACC.db.removeChannel(rowSub);rowSub=null}
+  Object.assign(ACC,{id:u&&u.id,user:u,me:null,admin:false,owner:false,banned:false,grant:null});delete $('acctMsg').dataset.keep;
+  if(!u){setWho();acctRefresh();return}
+  const {data,error}=await ACC.db.from('players').select('*').eq('id',u.id).maybeSingle();
+  if(data)onRow(data);
+  else if(!error){const n=(u.user_metadata||{}).username;if(!(typeof n==='string'&&NAME_RE.test(n)&&await createRow(n))&&state==='menu'&&!overlayStack.length)openOverlay('acct')}
+  rowSub=ACC.db.channel('me-'+u.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'players',filter:'id=eq.'+u.id},p=>{if(ACC.id===u.id)onRow(p.new)}).subscribe();
+  setWho();acctRefresh()}
+const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.async=true;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 async function initAccount(){
-  const wait=ms=>new Promise(r=>setTimeout(()=>r(null),ms));let user=null,db=null;
-  try{if(window.claude&&claude.use)[user,db]=await Promise.all([Promise.race([claude.use('user'),wait(10000)]),Promise.race([claude.use('db'),wait(10000)])])}catch(e){}
-  ACC.ready=true;
-  if(user)try{ACC.admin=!!(await user.isOwner())||!!(await user.canEdit())}catch(e){}
-  if(user&&db)try{ACC.id=await user.id()}catch(e){}
-  if(!ACC.id){setWho();if(!$('acct').classList.contains('hidden'))renderAcct();return}
-  ACC.db=db;setWho();
-  db.doc('players/'+ACC.id).onSnapshot(s=>{
-    if(s.exists){const d=s.data(),first=!ACC.me;ACC.me=d;if(first){adopt(d);applyGrant()}}
-    else if(!(s.metadata&&s.metadata.fromCache)&&!ACC.me&&!ACC.prompted){ACC.prompted=true;if(state==='menu'&&!overlayStack.length)openOverlay('acct')}
-    setWho();if(!$('acct').classList.contains('hidden'))renderAcct()},()=>setWho());
-  db.doc('grants/'+ACC.id).onSnapshot(s=>{if(s.exists){ACC.grant=s.data();applyGrant()}},()=>{});
-  db.doc('bans/'+ACC.id).onSnapshot(s=>{ACC.banned=!!(s.exists&&s.data().on);setWho();if(ACC.banned&&state!=='menu')setState('menu')},()=>{});
-}
-// admin panel: owner and Editors only (the db rules enforce it; the button is just hidden for everyone else)
-let admRows=[],admSub=false,admDirty=false;const bans=new Set();
-function startAdmin(){renderAdmin();if(admSub||!ACC.db)return;admSub=true;
-  ACC.db.collection('players').onSnapshot(s=>{admRows=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));renderAdmin()},()=>{$('admList').textContent='Could not load players.'});
-  ACC.db.collection('bans').onSnapshot(s=>{bans.clear();for(const d of s.docs)if(d.data().on)bans.add(d.id);renderAdmin()},()=>{})}
+  if(!CFG.supabaseUrl||!CFG.supabaseKey){ACC.ready=true;setWho();return}
+  if(CFG.turnstileSiteKey)loadJs('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit').then(()=>{const w=setInterval(()=>{if(window.turnstile){clearInterval(w);renderCaptcha()}},100)},()=>{});
+  try{await loadJs('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')}catch(e){ACC.ready=true;setWho();toast('Could not reach the account server: playing as a guest');return}
+  ACC.db=supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+  // the callback must not await other Supabase calls itself (supabase-js deadlock), so hand off to the next tick
+  ACC.db.auth.onAuthStateChange((ev,ses)=>{setTimeout(()=>onSession(ses),0)})}
+// admin panel: the button is hidden for players, and the database refuses their changes anyway
+let admRows=[],admDirty=false;const ADM_COLS='id,username,coins,role,banned';
+async function startAdmin(){admRows=[];renderAdmin();if(!ACC.admin)return;
+  const {data,error}=await ACC.db.from('players').select(ADM_COLS).order('coins',{ascending:false}).limit(1000);
+  if(error){$('admList').textContent='Could not load players.';return}admRows=data;renderAdmin()}
 function renderAdmin(){const L=$('admList');if(L.contains(document.activeElement)){admDirty=true;return}admDirty=false;L.innerHTML='';
-  const q=$('admQ').value.trim().toLowerCase(),rows=admRows.filter(p=>typeof p.name==='string'&&(!q||p.name.toLowerCase().includes(q))).sort((a,b)=>(+b.coins||0)-(+a.coins||0));
-  if(!rows.length){L.textContent=admSub?'No players yet.':'Loading…';return}
-  for(const p of rows){const row=document.createElement('div');row.className='adm';const ban=bans.has(p.id);
-    const nm=document.createElement('input');nm.type='text';nm.value=p.name;nm.maxLength=16;nm.setAttribute('aria-label','Username');
+  const q=$('admQ').value.trim().toLowerCase(),rows=admRows.filter(p=>typeof p.username==='string'&&(!q||p.username.toLowerCase().includes(q)));
+  if(!rows.length){L.textContent=admRows.length?'No players match.':ACC.admin?'Loading…':'Admins only.';return}
+  for(const p of rows){const row=document.createElement('div');row.className='adm';const own=p.role==='owner';
+    const nm=document.createElement('input');nm.type='text';nm.value=p.username;nm.maxLength=16;nm.setAttribute('aria-label','Username');
     const co=document.createElement('input');co.type='number';co.min=0;co.value=Math.floor(+p.coins||0);co.setAttribute('aria-label','Coins');
     const bS=document.createElement('button');bS.textContent='Save';bS.onclick=()=>admSave(p,nm.value.trim(),Math.max(0,Math.floor(+co.value||0)));
-    const bB=document.createElement('button');bB.textContent=ban?'Unban':'Ban';if(ban)bB.className='pri';
-    bB.onclick=()=>ACC.db.doc('bans/'+p.id).set({on:!ban,t:Date.now()}).then(()=>toast((ban?'Unbanned ':'Banned ')+p.name),()=>toast('Only the owner and Editors can ban'));
-    const tag=document.createElement('span');tag.style.color='var(--mut)';tag.textContent=[p.id===ACC.id?'you':'',ban?'banned':''].filter(Boolean).join(' · ');
+    const bB=document.createElement('button');bB.textContent=p.banned?'Unban':'Ban';if(p.banned)bB.className='pri';bB.disabled=own;
+    bB.onclick=()=>admUpd(p,{banned:!p.banned},(p.banned?'Unbanned ':'Banned ')+p.username);
+    const tag=document.createElement('span');tag.style.color='var(--mut)';
+    if(ACC.owner&&!own){const bR=document.createElement('button');bR.textContent=p.role==='admin'?'Remove admin':'Make admin';bR.onclick=()=>admUpd(p,{role:p.role==='admin'?'player':'admin'},p.username+(p.role==='admin'?' is no longer an admin':' is now an admin'));tag.append(bR,' ')}
+    tag.append([p.id===ACC.id?'you':'',p.role!=='player'?p.role:'',p.banned?'banned':''].filter(Boolean).join(' · '));
     row.append(nm,co,bS,bB,tag);L.appendChild(row)}}
 $('admList').addEventListener('focusout',()=>setTimeout(()=>{if(admDirty)renderAdmin()},0));
 $('admQ').addEventListener('input',()=>renderAdmin());
-async function admSave(p,name,coins){const old=Math.floor(+p.coins||0);
-  if(name!==p.name){if(!NAME_RE.test(name)){toast('Usernames: 3–16 letters, numbers or _');return}if(admRows.some(o=>o.id!==p.id&&o.lower===name.toLowerCase())){toast('That username is taken');return}}
-  try{if(name!==p.name||coins!==old)await ACC.db.doc('players/'+p.id).update({name,lower:name.toLowerCase(),coins});
-    if(coins!==old)await ACC.db.doc('grants/'+p.id).set({coins,t:Date.now()});toast('Saved '+name)}
-  catch(e){toast('Only the owner and Editors can change players')}}
+async function admUpd(p,patch,msg){const {data,error}=await ACC.db.from('players').update(patch).eq('id',p.id).select(ADM_COLS);
+  if(error||!data||!data.length){toast(error?nameErr(error).replace('Could not save','Not saved'):'Not allowed');return}
+  Object.assign(p,data[0]);renderAdmin();toast(msg)}
+function admSave(p,name,coins){const patch={};
+  if(name!==p.username){if(!NAME_RE.test(name)){toast('Usernames: 3–16 letters, numbers or _');return}patch.username=name}
+  if(coins!==Math.floor(+p.coins||0))Object.assign(patch,{coins,grant_coins:coins,grant_t:Date.now()});
+  if(Object.keys(patch).length)admUpd(p,patch,'Saved '+name)}
 
 /* ---------------- self-check (runs once, logs only) ---------------- */
 (function selfTest(){const saved=M;M=MAPS[0];const k=M.kickers[0];
@@ -1112,6 +1161,7 @@ async function admSave(p,name,coins){const old=Math.floor(+p.coins||0);
   {const w={coins:50,own:[]};console.assert(buyItem({id:'x',price:40},w)==='ok'&&w.coins===10&&buyItem({id:'x',price:40},w)==='own'&&buyItem({id:'y',price:40},w)==='poor'&&w.coins===10,'shop buy')}
   {const j={x0:0,z0:0,x1:0,z1:10,dx:0,dz:10,L2:100,y0:1,y1:0,arc:0},q=jibAt(j,.2,5);console.assert(Math.abs(q.t-.5)<1e-9&&Math.abs(Math.abs(q.lat)-.2)<1e-9&&Math.abs(jibPt(j,.5,new V3()).y-.5)<1e-9,'jib projection')}
   {const w={coins:100,gear:{magnet:0}},g={id:'magnet',price:[60,80]};console.assert(buyGear(g,w)==='ok'&&w.gear.magnet===1&&w.coins===40&&buyGear(g,w)==='poor'&&(w.coins=500,buyGear(g,w))==='ok'&&buyGear(g,w)==='max','gear levels')}
+  console.assert(EMAIL_RE.test('a@b.co')&&!EMAIL_RE.test('a@b')&&!EMAIL_RE.test('a b@c.d'),'email rule');
   console.assert(NAME_RE.test('Ski_Pro9')&&!NAME_RE.test('ab')&&!NAME_RE.test('bad name')&&!NAME_RE.test('<b>x</b>'),'username rule');
   {const sv=M;M={crevs:[{z:10,w:4,x0:-5,x1:5}]};console.assert(crevAt(0,10)&&!crevAt(0,13)&&!crevAt(6,10),'crevasse zone');M=sv}
   M=MAPS[4];console.assert(Math.abs(H(M.pipe.f+M.pipe.dm+.01,100)-H(M.pipe.f+M.pipe.dm-.01,100))<.3,'pipe lip continuous');M=saved})();
