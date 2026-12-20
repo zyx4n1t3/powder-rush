@@ -10,7 +10,13 @@ function createRider(jacketColor) {
   const helm = material(0xf2f5fa, .38), gog = material(0xff9f1c, .2, .34);
   const skiM = material(0xffd23f, .42), rubber = material(0x171f28, .79);
   const steel = material(0x9aaab3, .44, .62), pack = material(0x293a45, .89);
-  const bootShell = material(0x39434b, .56);
+  const bootShell = material(0x39434b, .46), webbing = material(0x202933, .98);
+  const zipper = material(0x97aab5, .50, .36), releaseLever = material(0xca492d, .55);
+  const strapFabric=webbing.clone();
+  strapFabric.side=T.DoubleSide;
+  const gloveLeather=material(0x35434f,.57);
+  gloveLeather.morphTargets=true;
+  gloveLeather.morphNormals=true;
   skiM.vertexColors = true;
   jacket.vertexColors = pants.vertexColors = true;
   jacket.skinning = pants.skinning = true;
@@ -39,19 +45,54 @@ function createRider(jacketColor) {
     const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
     return mesh(parent, new T.TubeGeometry(curve, 12, radius, 6, false), mat);
   }
+  function webStrap(parent, points, width) {
+    const path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
+    const vertices = [], faces = [];
+    for (let i = 0; i <= 16; i++) {
+      const p = path.getPoint(i/16);
+      vertices.push(p.x-width/2,p.y,p.z,p.x+width/2,p.y,p.z);
+      if (i) faces.push(i*2-2,i*2-1,i*2,i*2-1,i*2+1,i*2);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices,3));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    mesh(parent, geo, strapFabric);
+  }
   const low = joint(g, 0, .97, 0);
   const up = joint(low, 0, 0, 0);
   const head = joint(up, 0, .705, .025);
   ellipsoid(head, rubber, 0, -.034, .015, .115, .127, .112);
   ellipsoid(head, helm, 0, .047, -.027, .130, .109, .145);
   ellipsoid(head, rubber, 0, .018, -.042, .131, .019, .13);
-  ellipsoid(head, rubber, 0, .025, .076, .128, .054, .069);
-  ellipsoid(head, gog, 0, .028, .107, .114, .043, .043);
-  for (const x of [-.069,.069]) {
-    cord(head, pack, [[x,.134,-.083],[x,.143,-.058],[x,.146,-.031]], .007);
+  mesh(head, visorShape(.132,.053,.002), rubber, 0,.021,.015);
+  gog.vertexColors = true;
+  mesh(head, visorShape(.122,.044,.009,true), gog, 0,.023,.016);
+  for (const side of [-1,1]) {
+    ellipsoid(head, rubber, side*.126,-.035,-.022,.021,.051,.052);
+    cord(head, webbing, [[side*.117,.031,.080],[side*.131,.027,.011],[side*.115,.025,-.087],[side*.075,.027,-.144]], .011);
+    for (let n=0;n<3;n++) {
+      const x=side*(.048+n*.023), y=.145-n*.010;
+      cord(head, pack, [[x,y,-.102],[x,y+.009,-.076],[x,y+.012,-.057]], .0048);
+    }
   }
-  ellipsoid(up, pack, 0, .363, -.154, .141, .213, .109);
-  cord(up, rubber, [[-.106,.469,-.213],[-.065,.495,-.245],[0,.499,-.255],[.064,.495,-.245],[.107,.469,-.213]], .006);
+  const backpack = new T.Group();
+  backpack.position.set(0,.349,-.165);
+  up.add(backpack);
+  ellipsoid(backpack, webbing, 0,.025,.018,.151,.212,.068);
+  ellipsoid(backpack, pack, 0,0,-.043,.146,.208,.083);
+  ellipsoid(backpack, webbing, 0,-.090,-.091,.122,.098,.039);
+  cord(backpack, zipper, [[-.106,.096,-.104],[-.064,.147,-.115],[0,.161,-.117],[.066,.145,-.115],[.109,.092,-.104]], .0037);
+  ellipsoid(backpack, zipper, .088,.125,-.121,.012,.019,.006);
+  cord(backpack, webbing, [[-.056,.179,-.018],[-.041,.224,-.036],[.044,.225,-.033],[.06,.176,-.020]], .008);
+  for (const side of [-1,1]) {
+    webStrap(up, [[side*.111,.519,-.123],[side*.121,.576,-.026],[side*.122,.557,.065],
+      [side*.125,.452,.145],[side*.128,.299,.139],[side*.151,.198,.106],[side*.139,.186,-.146]],.030);
+    ellipsoid(backpack, webbing, side*.136,-.074,-.031,.027,.095,.056);
+    cord(backpack, zipper, [[side*.136,-.117,-.076],[side*.132,-.101,-.098],[side*.105,-.093,-.112]], .0032);
+  }
+  cord(up, webbing, [[-.133,.389,.146],[0,.389,.153],[.134,.391,.146]],.008);
+  ellipsoid(up, zipper, .036,.39,.157,.021,.013,.008);
 
   const skis = new T.Group(), arms = [], legs = [];
   g.add(skis);
@@ -62,53 +103,58 @@ function createRider(jacketColor) {
     const ski = new T.Group();
     skis.add(ski);
     ski.position.set(side*.14, 0, 0);
-    const skiShape = [];
-    for (let i = 0; i <= 38; i++) {
-      const z = (i / 38 - .5) * 1.94;
-      const t = Math.abs(z) / .97;
-      const tip = Math.max(0, (t-.72)/.28);
-      const width = (.049+.023*t*t) * Math.sqrt(Math.max(.0001, 1-tip**5));
-      skiShape.push([z, width, .015+.112*tip**2, .014]);
-    }
-    const board = equipmentLoft(skiShape);
+    const board = equipmentLoft(RIDER_SKI_SECTIONS);
     const boardColors = [];
     const coords = board.attributes.position;
     for (let n=0;n<coords.count;n++) {
       const z=coords.getZ(n), x=coords.getX(n);
-      const stripe=z+x*1.6;
-      const paint=Math.abs(x)>.052 || (stripe>.48&&stripe<.57) || (stripe<-.51&&stripe>-.73);
-      const v=paint?.25:1;
-      boardColors.push(v,v,v);
+      const stripe=z+x*2.7;
+      const dark=n%16>=9 || (stripe>.43&&stripe<.55) || (stripe<-.51&&stripe>-.73);
+      const tip=Math.abs(stripe)>.80;
+      boardColors.push(dark?.19:1,dark?.23:tip?.75:1,dark?.27:tip?.55:1);
     }
     board.setAttribute('color',new T.Float32BufferAttribute(boardColors,3));
     mesh(ski, board, skiM);
-    ellipsoid(ski, rubber, 0, .032, -.104, .054, .027, .054);
-    ellipsoid(ski, steel, 0, .037, .119, .047, .028, .042);
+    ellipsoid(ski, rubber, 0,.032,.002,.044,.013,.183);
+    ellipsoid(ski, steel, 0,.052,.172,.044,.031,.039);
+    ellipsoid(ski, rubber, 0,.059,-.145,.047,.038,.064);
+    ellipsoid(ski, releaseLever, 0,.081,-.182,.032,.019,.042);
+    for (const side of [-1,1]) {
+      cord(ski, steel, [[side*.041,.048,-.134],[side*.071,.044,-.135],[side*.065,.023,-.165]], .006);
+    }
     mesh(boot, equipmentLoft([
       [-.128,.002,-.038,.011],[-.115,.074,-.024,.068],[-.06,.079,-.012,.099],
       [.022,.074,-.01,.094],[.086,.071,-.043,.061],[.161,.061,-.053,.047],
       [.184,.042,-.057,.035],[.194,.002,-.057,.008]
     ]), bootShell);
-    for (const z of [.022,.111]) {
-      cord(boot, steel, [[-.056,-.013,z],[-.035,.049-(z*.3),z],[.033,.049-(z*.3),z],[.056,-.013,z]], .007);
+    mesh(boot, equipmentLoft([
+      [-.129,.002,-.090,.005],[-.11,.074,-.097,.013],[-.064,.08,-.103,.014],
+      [.095,.072,-.105,.015],[.159,.063,-.102,.014],[.188,.035,-.089,.012],[.196,.002,-.086,.004]
+    ]), rubber);
+    for (const [z,y] of [[-.055,.073],[.028,.064],[.107,.007]]) {
+      cord(boot, rubber, [[-.066,y-.054,z],[-.040,y,z],[.043,y,z],[.067,y-.051,z]], .009);
+      cord(boot, steel, [[side*.042,y,z],[side*.053,y-.012,z-.007],[side*.070,y-.028,z+.008]], .006);
+      ellipsoid(boot, releaseLever, side*.065,y-.031,z+.007,.011,.017,.013);
     }
     const upper = joint(up, side*.189, .476, 0);
     upper.rotation.z = side*.30;
     const elbow = joint(upper, 0, -.305, 0);
     const hand = joint(elbow, 0, -.278, 0);
-    ellipsoid(hand, rubber, 0, -.02, .004, .045, .064, .043);
-    ellipsoid(hand, rubber, -side*.03, -.025, .023, .019, .032, .02);
+    ellipsoid(hand, webbing, 0,.003,0,.040,.026,.029);
+    ellipsoid(hand, gloveLeather, 0,-.035,-.012,.036,.042,.018);
+    ellipsoid(hand, rubber, 0,-.043,.004,.033,.031,.013);
+    const fingers = createGloveFingers(hand, side, gloveLeather);
     const pole = new T.Group();
     hand.add(pole);
     mesh(pole, new T.CylinderGeometry(.008, .005, .98, 9), steel, 0, -.475, 0);
     ellipsoid(pole, rubber, 0, 0, 0, .019, .067, .019);
     ellipsoid(pole, rubber, 0, -.88, 0, .045, .007, .045);
-    arms.push({upper, elbow, hand, pole});
+    arms.push({upper, elbow, hand, pole, fingers});
     legs.push({hip, knee, boot, ski});
   }
   const flash = new T.Group();
-  arms[1].hand.add(flash);
-  flash.position.set(0, -.04, .078);
+  head.add(flash);
+  flash.position.set(.102,.117,.050);
   mesh(flash, new T.CylinderGeometry(.031, .029, .15, 14).rotateX(Math.PI/2), rubber);
   mesh(flash, new T.CircleGeometry(.029, 16), new T.MeshBasicMaterial({color:0xfff4ce}), 0, 0, .077);
   flash.visible = false;
@@ -123,6 +169,86 @@ function createRider(jacketColor) {
   const rider = {g, low, up, head, legs, arms, flash, jacket, pants, helm, gog, skiM, motion: {}};
   poseRider(rider, {speed:0, steer:0, grounded:true, time:0}, 0);
   return rider;
+}
+
+function visorShape(width,height,offset,tint=false) {
+  const outline=48, rings=7, vertices=[], colors=[], faces=[];
+  for(let ring=0;ring<=rings;ring++) {
+    for(let i=0;i<outline;i++) {
+      const a=i*Math.PI*2/outline, c=Math.cos(a), s=Math.sin(a);
+      const x=Math.sign(c)*Math.abs(c)**.64*ring/rings;
+      const y=Math.sign(s)*Math.abs(s)**.76*ring/rings;
+      const bridge=y<0?.014*Math.exp(-x*x*20)*(-y):0;
+      vertices.push(x*width,y*height+bridge,.129-.058*x*x-.010*y*y+offset);
+      const highlight=Math.exp(-(((y-.29-x*.34)*6)**2))*.22;
+      colors.push(.53+.30*(y*.5+.5)+highlight,.54+.20*(y*.5+.5)+highlight,.67+.27*(y*.5+.5));
+    }
+  }
+  for(let ring=0;ring<rings;ring++) for(let i=0;i<outline;i++) {
+    const a=ring*outline+i, b=ring*outline+(i+1)%outline;
+    faces.push(a,a+outline,b+outline,a,b+outline,b);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  if(tint)geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const RIDER_SKI_SECTIONS = Array.from({length:49},(_,i)=>{
+  const z=(i/48-.5)*1.94, t=Math.abs(z)/.97;
+  const curl=Math.max(0,(t-.72)/.28);
+  return [z,(.049+.023*t*t)*Math.sqrt(Math.max(.0001,1-curl**5)),.015+.112*curl**2,.014];
+});
+
+function skiSectionAt(z) {
+  const u = Math.max(0,Math.min(47.999,(z/1.94+.5)*48));
+  const index=Math.floor(u), t=u-index;
+  return [1,2,3].map(k=>RIDER_SKI_SECTIONS[index][k]*(1-t)+RIDER_SKI_SECTIONS[index+1][k]*t);
+}
+
+function skiGripOffset(z, edge) {
+  const [width, y] = skiSectionAt(z);
+  return new THREE.Vector3(edge*(width+.076),y+.027,z);
+}
+
+function skiGripFrame(ski, z, edge, torso) {
+  const position=torso.worldToLocal(ski.localToWorld(skiGripOffset(z,edge)));
+  const axes=new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0,0,-edge),new THREE.Vector3(edge,0,0),new THREE.Vector3(0,-1,0)
+  );
+  const rotation=torso.getWorldQuaternion(new THREE.Quaternion()).invert()
+    .multiply(ski.getWorldQuaternion(new THREE.Quaternion()))
+    .multiply(new THREE.Quaternion().setFromRotationMatrix(axes));
+  return {position,rotation};
+}
+
+function createGloveFingers(parent,side,material) {
+  const fingers = [];
+  for (let i=0;i<5;i++) {
+    const thumb=i===4, x=thumb?-.033*side:(i-1.5)*.016;
+    const length=thumb?.75:1-Math.abs(i-1)*.072;
+    const closed=thumb ?
+      [[x,-.022,.001],[x-side*.009,-.045,.014],[x-side*.010,-.066,.015],[x-side*.008,-.081,.018]] :
+      [[x,-.058,-.005],[x,-.078,-.001],[x,-.091,.020],[x,-.085,.041],[x,-.065,.044]];
+    const relaxed=thumb ?
+      [[x,-.022,.001],[x-side*.009,-.035,.015],[x-side*.006,-.048,.028],[x,-.054,.031]] :
+      [[x,-.058,-.005],[x,-.071,-.002],[x,-.080,.009],[x,-.077,.024],[x,-.067,.029]];
+    // Interpolate complete curved finger meshes, so the fabric never breaks at the knuckles.
+    const tube=points=>{
+      const vectors=points.map(([x,y,z])=>new THREE.Vector3(x,-.04+(y+.04)*length,z));
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vectors),10,thumb?.010:.0083,7,false);
+    };
+    const shape=tube(relaxed), grip=tube(closed);
+    shape.morphAttributes.position=[grip.attributes.position];
+    shape.morphAttributes.normal=[grip.attributes.normal];
+    const finger=new THREE.Mesh(shape,material);
+    finger.castShadow=true;
+    parent.add(finger);
+    fingers.push(finger);
+  }
+  return fingers;
 }
 
 function equipmentLoft(profile) {
@@ -151,17 +277,17 @@ function equipmentLoft(profile) {
 }
 
 const RIDER_GRABS = {
-  Mute: {feet:[[-.15,.39,.17],[.15,.47,.25]], hold:[[1,.22],null], turn:.26, lean:.43},
-  Tail: {feet:[[-.17,.28,-.14],[.20,.48,-.20]], hold:[null,[1,-.56]], turn:-.38, lean:.04, pitch:.31},
-  Japan: {feet:[[-.10,.40,-.20],[.16,.54,-.20]], hold:[[1,-.28],null], turn:.44, lean:-.18, pitch:.34},
-  Safety: {feet:[[-.25,.37,.13],[.24,.36,.17]], hold:[[0,.10],[1,.10]], turn:0, lean:.47},
-  'Truck Driver': {feet:[[-.23,.43,.15],[.23,.43,.15]], hold:[[0,.34],[1,.34]], turn:0, lean:.56},
-  Octograb: {feet:[[-.22,.46,.18],[.18,.54,-.10]], hold:[[1,.24],[0,.21]], turn:.23, lean:.55},
-  'Rocket Air': {feet:[[-.13,.44,.22],[.13,.43,.22]], hold:[[0,.46],[1,.46]], turn:0, lean:.72, pitch:-.55},
-  Superman: {feet:[[-.19,.13,-.49],[.19,.12,-.47]], hold:[], turn:0, lean:.96, pitch:.26, flying:true},
-  'Stalefish Tweak': {feet:[[-.22,.35,-.12],[.19,.49,-.12]], hold:[[1,-.36],null], turn:.54, lean:-.16, pitch:.27},
-  Seatbelt: {feet:[[-.17,.40,.13],[.19,.47,.03]], hold:[[1,-.11],null], turn:.49, lean:.31},
-  'Iron Cross': {feet:[[-.19,.36,.06],[.19,.36,-.02]], hold:[], turn:0, lean:.33, cross:true}
+  Mute: {feet:[[-.15,.39,.17],[.15,.47,.25]], hold:[[1,.23,-1],null], turn:.26, lean:.38},
+  Tail: {feet:[[-.17,.28,-.10],[.24,.44,.02]], hold:[null,[1,-.47,1]], turn:.30, lean:-.24, pitch:.66},
+  Japan: {feet:[[-.10,.38,-.14],[.13,.50,-.04]], hold:[[1,-.29,-1],null], turn:.54, lean:-.25, pitch:.51},
+  Safety: {feet:[[-.21,.41,.13],[.21,.41,.17]], hold:[[0,.075,-1],[1,.075,1]], turn:0, lean:.41},
+  'Truck Driver': {feet:[[-.19,.47,.10],[.19,.47,.10]], hold:[[0,.33,-1],[1,.33,1]], turn:0, lean:.64},
+  Octograb: {feet:[[-.19,.46,.16],[.17,.52,-.07]], hold:[[1,.28,-1],[0,.24,1]], turn:.20, lean:.51},
+  'Rocket Air': {feet:[[-.13,.50,.18],[.13,.50,.18]], hold:[[0,.44,-1],[1,.44,1]], turn:0, lean:.88, pitch:-.36},
+  Superman: {feet:[[-.19,.25,-.40],[.19,.40,-.25]], hold:[null,[1,.27,1]], turn:-.17, lean:.78, pitch:-.25, flying:true},
+  'Stalefish Tweak': {feet:[[-.22,.35,-.08],[.17,.56,-.06]], hold:[[1,-.33,-1],null], turn:.46, lean:-.21, pitch:.26},
+  Seatbelt: {feet:[[-.17,.40,.13],[.18,.52,.07]], hold:[[1,-.098,-1],null], turn:.39, lean:.30},
+  'Iron Cross': {feet:[[-.19,.40,.09],[.19,.41,-.04]], hold:[[0,.21,-1],null], turn:.16, lean:.36, cross:true}
 };
 
 function poseRider(rider, input, dt) {
@@ -199,9 +325,11 @@ function poseRider(rider, input, dt) {
       .premultiply(upper.quaternion.clone().invert());
   }
   const requested=air?RIDER_GRABS[grab]:null;
-  if (requested) rider.activeGrab=requested;
+  // Let go before switching ski edges when a player changes grab mid-air.
+  if (requested && (!rider.activeGrab || (rider.motion.grab?.value??0)<.20)) rider.activeGrab=requested;
   const pose=rider.activeGrab;
-  const amount=clamp(follow('grab',requested?1-landing:0,requested?19:22),0,1);
+  const holding=!!requested&&requested===pose;
+  const amount=clamp(follow('grab',holding?1-landing:0,holding?19:25),0,1);
   const pop=air ? Math.sin(Math.PI*clamp(airTime/.25,0,1))*(1-landing) : 0;
   const spin=air ? clamp(Math.hypot(pitchRate*.85,yawRate,rollRate)/8,0,1) : 0;
   const carve=grounded?steer*Math.min(1,speed/12):0;
@@ -242,22 +370,45 @@ function poseRider(rider, input, dt) {
     ski.position.set(x,Math.max(0,y),z);
     ski.rotation.set(skiPitch,yaw,bank);
     const bindingOffset=new T.Vector3(0,.122,0).applyQuaternion(ski.quaternion);
+    if (air||crash) {
+      const hipCenter=rider.g.worldToLocal(rider.low.localToWorld(hip.position.clone()));
+      const handIndex=pose?.hold.findIndex(hold=>hold?.[0]===i)??-1;
+      if (air&&handIndex>=0&&amount>.02) {
+        const [ ,zOnSki,edge]=pose.hold[handIndex];
+        const {upper,elbow,hand}=rider.arms[handIndex];
+        const shoulder=rider.g.worldToLocal(rider.up.localToWorld(upper.position.clone()));
+        const gripOffset=skiGripOffset(zOnSki,edge).applyQuaternion(ski.quaternion);
+        const maxReach=elbow.position.length()+hand.position.length()-.035;
+        const adjustment=clamp((amount-.02)/.72,0,1);
+        const adjusted=ski.position.clone();
+        // Pull the ski toward the hand while keeping the boot within the knee's range.
+        // Project onto both reach limits before handing the result to either limb solver.
+        for(let pass=0;pass<12;pass++) {
+          const reach=adjusted.clone().add(gripOffset).sub(shoulder);
+          const d=reach.length();
+          if(d>maxReach)adjusted.addScaledVector(reach,maxReach/d-1);
+          const leg=adjusted.clone().add(bindingOffset).sub(hipCenter);
+          const l=leg.length();
+          const legalLength=clamp(l,.335,.856);
+          if(Math.abs(l-legalLength)<.0001)break;
+          if(l>1e-5)adjusted.addScaledVector(leg,legalLength/l-1);
+        }
+        ski.position.lerp(adjusted,adjustment**2*(3-2*adjustment));
+      }
+      // Keep the binding attached to the boot during loose airs, stretches and wipeouts.
+      const leg=ski.position.clone().add(bindingOffset).sub(hipCenter);
+      const l=leg.length();
+      if(l>1e-5)ski.position.addScaledVector(leg,clamp(l,.335,.856)/l-1);
+    }
     const ankle=bindingOffset.clone().add(ski.position);
     rider.low.worldToLocal(rider.g.localToWorld(ankle));
-    if (air||crash) {
-      // Move the ski and its binding together if the requested tuck exceeds a real knee bend.
-      const leg=ankle.clone().sub(hip.position);
-      if(leg.lengthSq()<.34**2||leg.lengthSq()>.856**2) {
-        ankle.copy(hip.position).add(leg.setLength(clamp(leg.length(),.34,.856)));
-        ski.position.copy(rider.g.worldToLocal(rider.low.localToWorld(ankle.clone()))).sub(bindingOffset);
-      }
-    }
     solve(hip,knee,ankle,new T.Vector3(side*.13,0,1));
     // Align the boot sole to its binding after aiming the hip and knee.
     boot.quaternion.copy(rider.low.quaternion).multiply(hip.quaternion).multiply(knee.quaternion).invert().multiply(ski.quaternion);
+    ski.updateMatrixWorld(true);
   }
   for (let i=0;i<2;i++) {
-    const side=i===0?-1:1, {upper,elbow,hand,pole}=rider.arms[i];
+    const side=i===0?-1:1, {upper,elbow,hand,pole,fingers}=rider.arms[i];
     const width=.30+Math.abs(carve)*.09+spin*.19+(grinding?.22:0);
     const relaxed=new T.Vector3(side*width,.055+.14*pop+.16*spin+.14*grinding,.21+.17*pop-.41*charge);
     if (skating) relaxed.z-=.41*stride;
@@ -266,25 +417,36 @@ function poseRider(rider, input, dt) {
     if (crash) relaxed.set(side*(.37+.16*Math.cos(time*11+i)),.3+.18*Math.sin(time*13+i),.12);
     if (lamp&&i===1) relaxed.set(.24,.35,.33);
     const hold=pose?.hold[i];
-    if (hold&&amount>.004) {
-      const ski=rider.legs[hold[0]].ski;
-      const target=rider.up.worldToLocal(ski.localToWorld(new T.Vector3(side*.034,.061,hold[1])));
-      relaxed.lerp(target,amount);
-    } else if (pose?.flying) relaxed.lerp(new T.Vector3(side*.24,.79,.39),amount);
+    if (!hold&&pose?.flying) relaxed.lerp(new T.Vector3(side*.24,.79,.39),amount);
     else if (pose?.cross) relaxed.lerp(new T.Vector3(side*.65,.37,.17),amount);
     const target=new T.Vector3(
-      follow('handX'+i,relaxed.x,hold?31:19),
-      follow('handY'+i,relaxed.y,hold?31:19),
-      follow('handZ'+i,relaxed.z,hold?31:19)
+      follow('handX'+i,relaxed.x,19),
+      follow('handY'+i,relaxed.y,19),
+      follow('handZ'+i,relaxed.z,19)
     );
-    solve(upper,elbow,target,new T.Vector3(side*.80,-.20,-.61));
     const wrist=new T.Quaternion().setFromEuler(new T.Euler(-.32,.17*side,.19*side));
+    const reachProgress=clamp((amount-.12)/.68,0,1);
+    const contact=hold ? reachProgress**2*(3-2*reachProgress) : 0;
+    let closure=0;
+    if (hold&&contact>0) {
+      const [skiIndex,z,edge]=hold;
+      const frame=skiGripFrame(rider.legs[skiIndex].ski,z,edge,rider.up);
+      // Follow the ski directly during contact so fast spins and crossed skis cannot outrun the hand.
+      target.lerp(frame.position,contact);
+      wrist.slerp(frame.rotation,contact);
+      const reach=elbow.position.length()+hand.position.length();
+      const miss=Math.max(0,target.distanceTo(upper.position)-reach);
+      closure=clamp((contact-.62)/.38,0,1)*clamp(1-miss/.018,0,1);
+    }
+    solve(upper,elbow,target,new T.Vector3(side*.80,-.20,-.61));
     hand.quaternion.copy(upper.quaternion).multiply(elbow.quaternion).invert().multiply(wrist);
+    for (const finger of fingers) finger.morphTargetInfluences[0]=closure;
     const shaft=new T.Vector3(
       side*follow('poleOut'+i,.12+.24*amount+.21*grinding,17),
       follow('poleDown'+i,-.85+.54*amount+.45*tuck,17),
       follow('poleBack'+i,-.51-.48*amount-.30*stride+.32*pop,17)
     ).normalize().applyQuaternion(wrist.invert());
+    pole.position.set(side*.022*contact,-.043+.025*contact,-.025*contact);
     pole.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),shaft);
   }
 }
@@ -333,7 +495,14 @@ function buildRiderSuit(rig, bones) {
       const blend = Math.max(.033-Math.abs(d-iso),0)/.033;
       iso = Math.min(d,iso)-blend*blend*.00825;
     }
-    return iso + .0014*Math.sin(81*y+9*x)*Math.cos(13*x+15*z);
+    const a=Math.abs(x);
+    const front=Math.max(0,z)/.15;
+    const sleeve=Math.exp(-(((a-.285)*15)**2+((y-1.185)*11)**2));
+    const knee=Math.exp(-(((y-.525)*11)**2));
+    const waist=Math.exp(-(((y-1.100)*18)**2));
+    const drape=.004*Math.sin(62*y+25*a)*sleeve+.003*Math.sin(y*83+a*31)*knee*front
+      +.003*Math.cos(y*55+a*19)*waist;
+    return iso+drape+.0008*Math.sin(81*y+9*x)*Math.cos(13*x+15*z);
   }
   // Surface nets connect the garment over the underlying body volumes without internal seams.
   const h = .014, nx = 81, ny = 125, nz = 42, stride = nx*ny;
@@ -383,7 +552,7 @@ function buildRiderSuit(rig, bones) {
     for (const {weight,index} of top) {indices.push(index);weights.push(weight/total)}
     cells[i]=positions.length/3;
     positions.push(px,py,pz);
-    let fabric=.88+.035*Math.sin(58*py+6*px)*Math.cos(16*px+8*pz)+.035*Math.cos(182*py)*Math.sin(150*pz);
+    let fabric=.90+.028*Math.sin(58*py+6*px)*Math.cos(16*px+8*pz)+.022*Math.cos(182*py)*Math.sin(150*pz);
     const absX=Math.abs(px), absZ=Math.abs(pz);
     if (py>1.087&&py<1.548&&pz>.060&&absX<.035) fabric*=.35+.65*smoothstep(.006,.023,absX);
     if (py>1.16&&py<1.30&&pz>.062&&absX>.061&&absX<.152) {
@@ -392,6 +561,20 @@ function buildRiderSuit(rig, bones) {
     }
     if (py>1.087&&py<1.50&&absZ<.059&&absX>.158) fabric*=.76;
     if (py<.95&&absX>.151&&absZ<.02) fabric*=.78;
+    if (py>1.29&&absX>.173) {
+      const shoulder=1.415-(absX-.19)*.54;
+      fabric*=.78+.22*smoothstep(.004,.025,Math.abs(py-shoulder));
+      if(py>shoulder)fabric*=.78;
+    }
+    if(absX>.243&&py>1.052&&py<1.13&&pz>.040) {
+      const cuffLine=Math.abs(py-1.091+.20*(absX-.29));
+      fabric*=.54+.46*smoothstep(.006,.021,cuffLine);
+    }
+    if(py>.45&&py<.67&&pz>.028&&absX>.055&&absX<.18) {
+      const panel=1-smoothstep(.046,.103,Math.abs(py-.55+(absX-.109)*.30));
+      fabric*=1-.26*panel;
+    }
+    if(py<.28&&py>.14&&pz<.042)fabric*=.74;
     colors.push(fabric,fabric,fabric);
   }
   function quad(a,b,c,d,positive) {
