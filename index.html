@@ -194,6 +194,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
       <p id="authErr" style="font-size:13px;color:#ffd23f;min-height:18px;margin:8px 0 0" role="status"></p>
       <p style="font-size:12px;color:var(--mut);margin:4px 0 0">Passwords need 6 or more characters. One username per account: 3–16 letters, numbers or _. New accounts confirm their email before the first login.</p>
       <div class="row"><button class="pri" data-act="login">Log in</button><button data-act="signup">Create account</button><button data-act="forgot">Forgot password</button></div>
+      <div class="row"><button data-act="oauth-github">Log in with GitHub</button><button data-act="oauth-discord">Log in with Discord</button></div>
     </div>
     <div id="acctForm" class="hidden">
       <label class="set"><span>Username</span><input id="uName" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
@@ -1011,7 +1012,7 @@ function renderHow(){const L=$('howKeys');L.innerHTML='';for(const k in DEF_KEYS
 document.addEventListener('click',e=>{if(e.target.closest('.ov button'))clickS();const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='resume')setState('play');else if(a==='restart')restart();else if(a==='menu')setState('menu');
   else if(a==='next'){loadMap((mapIdx+1)%MAPS.length);restart()}
-  else if(a==='go'){loadMap(preIdx);restart()}else if(a==='claim')claimName();else if(a==='login'||a==='signup'||a==='forgot')authAct(a);else if(a==='logout')logOut();else if(a==='setpw')setPw();
+  else if(a==='go'){loadMap(preIdx);restart()}else if(a==='claim')claimName();else if(a==='login'||a==='signup'||a==='forgot')authAct(a);else if(a.startsWith('oauth-'))oauth(a.slice(6));else if(a==='logout')logOut();else if(a==='setpw')setPw();
   else if(a==='settings')openOverlay('settings');else if(a==='how')openOverlay('how');else if(a==='close')closeOverlay();
   else if(a==='resetKeys'){S.keys=JSON.parse(JSON.stringify(DEF_KEYS));saveS();renderBinds()}
   else if(a==='resetAll'){const k=S.keys;S=Object.assign({},DEF,{keys:k});applyS();renderSettings()}});
@@ -1071,7 +1072,7 @@ function renderAcct(){const on=!!ACC.id;$('authForm').classList.toggle('hidden',
   if(!ACC.db){$('acctMsg').textContent=ACC.ready?'Online accounts are not set up on this copy of the game, so you are playing as a guest: progress is saved in this browser only.':'Connecting…';return}
   if(!on){if(!$('acctMsg').dataset.keep)$('acctMsg').textContent='Log in to keep your coins, gear and unlocks online, or create a free account. As a guest, progress stays in this browser.';renderCaptcha();return}
   const meta=ACC.user.user_metadata||{};if(document.activeElement!==$('uName'))$('uName').value=ACC.me?ACC.me.name:typeof meta.username==='string'?meta.username:'';
-  $('acctMsg').textContent=ACC.me?'Logged in as '+ACC.me.name+' ('+ACC.user.email+').':'Logged in as '+ACC.user.email+'. Pick a username to save your progress online.';
+  $('acctMsg').textContent=ACC.me?'Logged in as '+ACC.me.name+(ACC.user.email?' ('+ACC.user.email+').':'.'):'Logged in'+(ACC.user.email?' as '+ACC.user.email:'')+'. Pick a username to save your progress online.';
   $('bClaim').textContent=ACC.me?'Change username':'Save username'}
 const nameErr=e=>e&&e.code==='23505'?'That username is taken':'Could not save: '+(e&&e.message||'try again');
 async function createRow(n){const {data,error}=await ACC.db.from('players').insert({id:ACC.id,username:n,coins:W.coins,data:prog()}).select().single();
@@ -1103,6 +1104,9 @@ async function authAct(kind){if(!ACC.db)return;const email=$('aEmail').value.tri
       if(!r.error){msg.textContent='If that email has an account, a reset link is on its way. The link logs you in so you can set a new password.';msg.dataset.keep=1}}}
   catch(e){r={error:e}}
   capReset();authErr(r.error?r.error.message||'Something went wrong, try again':'');if(!r.error)$('aPass').value=''}
+// GitHub / Discord: the browser leaves for the provider and comes back logged in; new players then pick a username
+async function oauth(provider){if(!ACC.db)return;authErr('…');
+  const {error}=await ACC.db.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});if(error)authErr(error.message)}
 async function setPw(){const pw=$('newPass').value;if(pw.length<6){acctErr('Passwords need at least 6 characters');return}
   const {error}=await ACC.db.auth.updateUser({password:pw});acctErr(error?error.message:'');if(!error){$('newPass').value='';toast('Password changed')}}
 // logging out forgets this browser's copy so the next player on it starts fresh

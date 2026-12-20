@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1633"/>
+      <stop offset="1" stop-color="#2b63b8"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c9defa"/>
+    </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f7fc4"/>
+      <stop offset="1" stop-color="#2d5596"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset=".5" stop-color="#ffd23f" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ffd23f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+
+  <!-- sun -->
+  <circle cx="742" cy="262" r="170" fill="url(#glow)"/>
+  <circle cx="742" cy="262" r="96" fill="#ffd23f"/>
+  
+  <!-- far peaks with snow caps -->
+  <polygon points="0,640 210,360 360,520 520,300 690,560 840,420 1024,600 1024,1024 0,1024" fill="url(#far)"/>
+  <polygon points="210,360 262,430 234,420 206,448 180,410" fill="#e8f1ff"/>
+  <polygon points="520,300 584,398 548,384 516,414 484,386 462,382" fill="#e8f1ff"/>
+  <polygon points="840,420 888,466 862,462 836,486 812,458" fill="#e8f1ff"/>
+
+  <!-- front slope -->
+  <path d="M0,520 Q500,640 1024,900 L1024,1024 L0,1024 Z" fill="url(#snow)"/>
+  <!-- carve track -->
+  <path d="M60,560 Q300,622 470,690" fill="none" stroke="#a9c6ef" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+
+  <!-- skier, rotated to the slope -->
+  <g transform="translate(512,702) rotate(21)">
+    <!-- powder spray behind -->
+    <g fill="#ffffff">
+      <circle cx="-150" cy="-40" r="34"/>
+      <circle cx="-205" cy="-80" r="28"/>
+      <circle cx="-250" cy="-30" r="24"/>
+      <circle cx="-185" cy="-135" r="20"/>
+      <circle cx="-280" cy="-110" r="17"/>
+      <circle cx="-320" cy="-55" r="14"/>
+      <circle cx="-245" cy="-170" r="12"/>
+      <circle cx="-340" cy="-140" r="9"/>
+      <circle cx="-370" cy="-85" r="8"/>
+    </g>
+    <!-- skis -->
+    <rect x="-150" y="-10" width="320" height="20" rx="10" fill="#ffd23f"/>
+    <!-- poles -->
+    <line x1="112" y1="-150" x2="-70" y2="-6" stroke="#0b1633" stroke-width="10" stroke-linecap="round"/>
+    <!-- legs: shin then thigh -->
+    <polyline points="-6,-14 44,-82 -14,-130" fill="none" stroke="#0b1633" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- torso -->
+    <line x1="-14" y1="-130" x2="44" y2="-212" stroke="#e8364f" stroke-width="54" stroke-linecap="round"/>
+    <!-- arm -->
+    <polyline points="38,-200 92,-176 112,-150" fill="none" stroke="#e8364f" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- scarf -->
+    <path d="M34,-228 Q-30,-250 -90,-226 Q-40,-226 20,-208 Z" fill="#ffd23f"/>
+    <!-- head with helmet and goggles -->
+    <circle cx="66" cy="-262" r="34" fill="#0b1633"/>
+    <rect x="70" y="-270" width="36" height="16" rx="8" fill="#7fd6ff"/>
+  </g>
+</svg>
