@@ -320,6 +320,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
   <div class="panel">
     <h2>Controls</h2>
     <div class="keys" id="howKeys"></div>
+    <p class="tag" style="font-size:14px">Roll into a turn to set the ski edges. Ice slides sooner, and braking across the fall line sheds speed. Land with the skis lined up with your direction of travel to carry more speed into the next turn.</p>
     <h3>Tricks</h3>
     <div style="font-size:14px;line-height:1.55;color:#dce7f5">
       Hold <b>jump</b> to crouch, release to pop. Release right at a kicker lip for extra height.<br>
@@ -349,6 +350,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="config.js"></script>
 <script src="rider.js"></script>
+<script src="ski-physics.js"></script>
 <script>
 if(!window.THREE){document.body.innerHTML='<div id="err"><div><h2>Could not load 3D engine</h2><p>three.js failed to load from cdnjs. Check your connection and reload.</p></div></div>'}
 else (function(){
@@ -787,7 +789,7 @@ function pollInput(){
 
 /* ---------------- player & run ---------------- */
 const P={pos:new V3(),vel:new V3(),heading:new V3(0,0,1),grounded:true,base:new Q4(),trick:new Q4(),rq:new Q4(),
-  rate:{p:0,y:0,r:0},acc:{p:0,y:0,r:0},air:0,charge:0,grab:null,grabs:{},latch:new Set(),switch:false,switchTO:false,crashed:0,spin:new V3(),squash:0,steerVis:0,turnLoad:0,takeN:new V3(0,1,0),grind:null,noJib:null};
+  rate:{p:0,y:0,r:0},acc:{p:0,y:0,r:0},air:0,charge:0,grab:null,grabs:{},latch:new Set(),switch:false,switchTO:false,crashed:0,spin:new V3(),squash:0,steerVis:0,ski:createSkiContact(),takeN:new V3(0,1,0),grind:null,noJib:null};
 const run={coins:0,score:0,time:0,finished:false,finT:0,crashes:0,best:0,combo:{n:0,pts:0,t:0,names:[]},maxAir:0,topSpeed:0};
 let state='menu',mapIdx=0,camDir=new V3(0,0,1);
 const GRABS={grab1:'Mute',grab2:'Tail',grab3:'Japan',grab4:'Safety'};
@@ -815,7 +817,7 @@ function restart(){
   if(ACC.banned){toast('This account is banned from playing');return}
   dropRun();
   if(M.endless&&(!chunks.length||chunks[0].z1!==CH))buildWorld(M);
-  const z=5;P.grind=null;P.pos.set(0,H(0,z),z);P.vel.set(0,0,3);P.heading.set(0,0,1);P.grounded=true;P.crashed=0;P.switch=false;P.charge=0;P.air=0;P.trick.identity();P.squash=0;P.turnLoad=0;P.steerVis=0;resetRiderMotion(SK);
+  const z=5;P.grind=null;P.pos.set(0,H(0,z),z);P.vel.set(0,0,3);P.heading.set(0,0,1);P.grounded=true;P.crashed=0;P.switch=false;P.charge=0;P.air=0;P.trick.identity();P.squash=0;P.ski=createSkiContact();P.steerVis=0;resetRiderMotion(SK);
   normalAt(0,z);basisQ(_a.set(0,0,1).addScaledVector(_n,-_n.z).normalize(),_n.clone(),P.base);P.rq.copy(P.base);
   Object.assign(run,{coins:0,score:0,time:0,finished:false,finT:0,crashes:0,maxAir:0,topSpeed:0});for(const c of coins){c.taken=false;c.x=c.ox;c.y=c.oy;c.z=c.oz}trHist.length=0;run.combo={n:0,pts:0,t:0,names:[]};startRun();
   run.best=(load('powder.best',{})[M.id]||{}).score||0;$('pops').innerHTML='';camDir.set(0,0,1);
@@ -826,14 +828,14 @@ function respawn(){
   {const cv=crevAt(x,z);if(cv)z=cv.z-cv.w/2-2.5}
   const onJib=(x,z)=>jibs.some(j=>{const q=jibAt(j,x,z);return q.t>-.15&&q.t<1.15&&Math.abs(q.lat)<1.6});
   for(let i=0;i<12&&(treeHit(x,z,H(x,z),1.6)||onJib(x,z));i++)x+=x>0?-2.5:2.5;
-  trHist.length=0;P.grind=null;P.pos.set(x,H(x,z),z);P.vel.set(0,0,2);P.heading.set(0,0,1);P.grounded=true;P.switch=false;P.trick.identity();P.squash=0;P.turnLoad=0;P.steerVis=0;resetRiderMotion(SK);
+  trHist.length=0;P.grind=null;P.pos.set(x,H(x,z),z);P.vel.set(0,0,2);P.heading.set(0,0,1);P.grounded=true;P.switch=false;P.trick.identity();P.squash=0;P.ski=createSkiContact();P.steerVis=0;resetRiderMotion(SK);
   normalAt(x,z);basisQ(_a.set(0,0,1).addScaledVector(_n,-_n.z).normalize(),_n.clone(),P.base);P.rq.copy(P.base);
 }
 function treeHit(x,z,y,pad){const k=Math.floor(z/10);for(let b=k-1;b<=k+1;b++){const arr=treeGrid.get(b);if(!arr)continue;for(const t of arr){const dx=x-t.x,dz=z-t.z,r=t.r+(pad||.25);if(dx*dx+dz*dz<r*r&&y<H(t.x,t.z)+t.h)return t}}return null}
 
 function takeoff(n){P.grounded=false;P.air=0;P.acc={p:0,y:0,r:0};P.rate={p:0,y:0,r:0};P.trick.identity();P.grabs={};P.grab=null;P.takeN.copy(n);P.switchTO=P.switch;
   P.latch=new Set(['up','down','left','right','rollL','rollR'].filter(act));
-  P.base.copy(P.rq);
+  P.base.copy(P.rq);P.ski.turnLoad=0;
   if(M.pipe&&Math.abs(P.pos.x)>M.pipe.f+M.pipe.dm*.6)P.vel.x=-Math.sign(P.pos.x)*.6; // keep pipe airs over the wall, not the deck
 }
 function crash(msg){if(P.crashed>0)return;P.crashed=2.1;P.grind=null;P.grounded=false;run.crashes++;P.spin.set(Math.random()*8-4,Math.random()*6-3,Math.random()*8-4);
@@ -844,9 +846,16 @@ function land(n){
   const q=_q.copy(P.base).multiply(P.trick);const up=_a.set(0,1,0).applyQuaternion(q),fw=_b.set(0,0,1).applyQuaternion(q);
   const vn=P.vel.dot(n);const vt=_c.copy(P.vel).addScaledVector(n,-vn);const vts=vt.length();
   const LT=S.landing+5*W.gear.boots,tol=Math.cos(LT*Math.PI/180),upD=up.dot(n),fwD=vts>1.5?fw.dot(vt)/vts:1;
-  P.squash=clamp(-vn/14,.15,1);thud(P.squash);
-  if(upD<tol||Math.abs(fwD)<Math.cos(Math.min(85,LT*1.15)*Math.PI/180)){P.vel.copy(vt);crash(upD<tol?'Wipeout!':'Caught an edge!');return}
-  P.vel.copy(vt);P.grounded=true;P.switch=fwD<0;emit(P.pos,_a.copy(vt).multiplyScalar(.15),Math.round(10+P.squash*30),3);
+  const impact=absorbSkiLanding(P.ski,vn,upD,fwD,W.gear.boots);
+  P.squash=impact.strength;thud(P.squash);
+  if(upD<tol||Math.abs(fwD)<Math.cos(Math.min(85,LT*1.15)*Math.PI/180)||impact.bottomedOut){
+    P.vel.copy(vt).multiplyScalar(impact.momentum);
+    crash(upD<tol?'Wipeout!':impact.bottomedOut?'Hard landing!':'Caught an edge!');return
+  }
+  P.vel.copy(vt).multiplyScalar(impact.momentum);
+  P.grounded=true;P.switch=fwD<0;
+  P.heading.copy(fw).addScaledVector(n,-fw.dot(n)).multiplyScalar(P.switch?-1:1).normalize();
+  emit(P.pos,_a.copy(P.vel).multiplyScalar(.15),Math.round(10+P.squash*30),3);
   scoreTrick(upD);
 }
 function scoreTrick(upD){
@@ -908,24 +917,21 @@ function step(dt){
   if(P.grind)grindStep(dt,g);
   else if(P.grounded){
     const n=normalAt(P.pos.x,P.pos.z).clone();
-    P.vel.y-=g*dt;P.vel.addScaledVector(n,g*n.y*dt);
-    P.vel.addScaledVector(n,-P.vel.dot(n));
-    let sp=P.vel.length();
     const tuck=act('up')&&!run.finished,brake=act('down')||run.finished;
-    const MX=MAXSPD+5*W.gear.skis,turn=S.sens*(M.ice?.72:1)*(1+.1*W.gear.edges)*(sp<2?2.6:clamp(2.4-sp*.03,1.1,2.4));
-    P.turnLoad=run.finished?0:Math.atan2(steer*turn*sp,g);
-    if(steer&&!run.finished){const a=-steer*turn*dt;if(sp>.4)P.vel.applyAxisAngle(n,a);P.heading.applyAxisAngle(UP,a)}
-    if(sp>.8){_a.set(P.vel.x,0,P.vel.z);if(_a.lengthSq()>.09)P.heading.copy(_a.normalize())}
-    // tuck pushes all the way up the speed range (skating below 7 m/s), fading out toward MAXSPD
-    if(tuck){_a.copy(P.heading).addScaledVector(n,-P.heading.dot(n)).normalize();P.vel.addScaledVector(_a,(P.switch?-1:1)*(sp<7?2.6:3.2*(1+.12*W.gear.skis)*(1-sp/MX))*dt)}
-    sp=P.vel.length();
-    const dec=(tuck?.15:.4)*(M.ice?.5:1)+(M.powder?.85:0)+(tuck?.0007:.0026)*sp*sp+Math.abs(steer)*sp*.045+(brake?4+sp*.25:0);
-    const ns=Math.min(MX,Math.max(0,sp-dec*dt));if(sp>1e-4)P.vel.multiplyScalar(ns/sp);
+    const surface=M.ice?'ice':M.powder||Math.abs(P.pos.x)>M.W2?'powder':'groomed';
+    stepSkiContact(P.ski,P.vel,P.heading,n,{gravity:g,steer:run.finished?0:steer,tuck,brake,surface,
+      edgeGear:W.gear.edges,skiGear:W.gear.skis,sensitivity:S.sens,speedLimit:MAXSPD+5*W.gear.skis},dt);
+    const sp=P.vel.length();
     // jump
     if(act('jump')&&!run.finished)P.charge=Math.min(1,P.charge+dt/.5);
-    else if(P.charge>0){P.vel.addScaledVector(n,3.2+3.6*P.charge);jumpS(P.charge);P.charge=0;takeoff(n);P.pos.addScaledVector(P.vel,dt);return}
+    else if(P.charge>0){
+      const spring=1-.31*Math.min(1,P.ski.compression);
+      P.vel.addScaledVector(n,(3.2+3.6*P.charge)*spring);
+      jumpS(P.charge);P.charge=0;takeoff(n);P.pos.addScaledVector(P.vel,dt);return
+    }
     // spray when carving / braking
-    if(S.snow&&sp>5&&(Math.abs(steer)||brake||M.powder)&&Math.random()<.6){_a.set(-P.vel.z,0,P.vel.x).normalize().multiplyScalar(steer*3);emit(P.pos,_a.addScaledVector(P.vel,.25).setY(1.5),2,2)}
+    const spray=Math.min(1,Math.abs(P.ski.slip)*1.4+(M.powder?.2:0));
+    if(S.snow&&sp>5&&Math.random()<spray*.8){_a.set(-P.vel.z,0,P.vel.x).normalize().multiplyScalar(-P.ski.slip*5);emit(P.pos,_a.addScaledVector(P.vel,.25).setY(1.5),2,2)}
     P.pos.addScaledVector(P.vel,dt);
     const h=H(P.pos.x,P.pos.z);
     if(P.pos.y>h+.15){takeoff(n);jumpS(.25)}
@@ -994,10 +1000,9 @@ function updateSkier(dt){
   const sp=P.vel.length();
   if(P.crashed>0){_q.setFromEuler(new THREE.Euler(P.spin.x*dt,P.spin.y*dt,P.spin.z*dt));P.rq.multiply(_q)}
   else if(P.grounded){
-    const n=normalAt(P.pos.x,P.pos.z);_a.copy(sp>.8?P.vel:P.heading).multiplyScalar(P.switch?-1:1);_a.addScaledVector(n,-_a.dot(n));
+    const n=normalAt(P.pos.x,P.pos.z);_a.copy(P.heading).multiplyScalar(P.switch?-1:1);_a.addScaledVector(n,-_a.dot(n));
     if(_a.lengthSq()<1e-6)_a.set(0,0,1);_a.normalize();basisQ(_a,n.clone(),tq);riderSlope.copy(tq);
     const steer=state==='play'?steerIn():0;P.steerVis+=(steer-P.steerVis)*Math.min(1,8*dt);
-    tq.multiply(_q.setFromAxisAngle(_b.set(0,0,1),P.steerVis*.35*Math.min(1,sp/8)*(P.switch?-1:1)));
     P.rq.slerp(tq,1-Math.exp(-16*dt));
   }else if(P.grind){const G=P.grind;jibTan(G.j,G.t,_a);if(G.board)_a.set(_a.z,0,-_a.x).normalize();else if(G.sw)_a.negate();basisQ(_a,UP,tq);P.rq.slerp(tq,1-Math.exp(-22*dt))}
   else P.rq.copy(P.base).multiply(P.trick);
@@ -1012,7 +1017,7 @@ function updateSkier(dt){
   const landing=clamp(1-Math.max(0,gap)/Math.max(.7,-P.vel.y*.19),0,1);
   SK.time=(SK.time||0)+dt;
   if(dt>0)poseRider(SK,{
-    speed:sp, steer:P.steerVis, turnLoad:P.turnLoad, grounded, air, grinding:!!P.grind, crash,
+    speed:sp, steer:P.steerVis, turnLoad:P.ski.turnLoad, edgeAngle:P.ski.edge, compression:P.ski.compression, grounded, air, grinding:!!P.grind, crash,
     tuck:grounded&&act('up'), brake:grounded&&act('down'), charge:P.charge, impact:P.squash,
     time:SK.time, airTime:P.air, pitchRate:P.rate.p, yawRate:P.rate.y, rollRate:P.rate.r,
     landing, grab:P.grab, surface:H, switchStance:P.switch

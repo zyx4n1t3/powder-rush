@@ -1,6 +1,6 @@
 /* The suit is one surface with shared vertices at the shoulders, elbows, hips and knees.
    Equipment uses rigid geometry attached to the same skeleton. */
-let riderSuit, riderWeave, riderTopsheet;
+let riderSuit, riderWeave, riderTopsheet, riderLens, riderBadge;
 
 function fabricWeave() {
   if(riderWeave)return riderWeave;
@@ -61,12 +61,56 @@ function skiTopsheet() {
   return riderTopsheet;
 }
 
+function lensReflection() {
+  if(riderLens)return riderLens;
+  const canvas=document.createElement('canvas');
+  canvas.width=256;canvas.height=128;
+  const ctx=canvas.getContext('2d'), sky=ctx.createLinearGradient(0,0,0,128);
+  sky.addColorStop(0,'#668cad');
+  sky.addColorStop(.48,'#f1e5c7');
+  sky.addColorStop(.56,'#dfc7a1');
+  sky.addColorStop(1,'#65788c');
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,256,128);
+  ctx.fillStyle='#8d9daa';
+  ctx.beginPath();
+  ctx.moveTo(0,82);ctx.lineTo(40,65);ctx.lineTo(70,79);ctx.lineTo(111,57);
+  ctx.lineTo(172,75);ctx.lineTo(205,63);ctx.lineTo(256,78);ctx.lineTo(256,128);
+  ctx.lineTo(0,128);ctx.fill();
+  ctx.fillStyle='#f4e9d8';
+  ctx.beginPath();
+  ctx.moveTo(90,68);ctx.lineTo(111,57);ctx.lineTo(137,66);ctx.lineTo(119,66);
+  ctx.lineTo(111,62);ctx.lineTo(103,69);ctx.fill();
+  riderLens=new THREE.CanvasTexture(canvas);
+  riderLens.encoding=THREE.sRGBEncoding;
+  return riderLens;
+}
+
+function equipmentBadge() {
+  if(riderBadge)return riderBadge;
+  const canvas=document.createElement('canvas');
+  canvas.width=128;canvas.height=64;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#101b27';ctx.fillRect(0,0,128,64);
+  ctx.lineWidth=3;ctx.strokeStyle='#adb6bd';ctx.strokeRect(4,4,120,56);
+  ctx.beginPath();ctx.moveTo(14,38);ctx.lineTo(29,18);ctx.lineTo(45,38);
+  ctx.moveTo(35,38);ctx.lineTo(48,24);ctx.lineTo(60,38);
+  ctx.strokeStyle='#e2a057';ctx.stroke();
+  ctx.fillStyle='#eef2f3';ctx.font='bold 17px system-ui';ctx.fillText('PR',70,29);
+  ctx.font='11px system-ui';ctx.fillText('ALPINE',68,44);
+  riderBadge=new THREE.CanvasTexture(canvas);
+  riderBadge.encoding=THREE.sRGBEncoding;
+  return riderBadge;
+}
+
 function createRider(jacketColor) {
   const T = THREE;
   const material = (color, roughness, metalness = 0) =>
     new T.MeshStandardMaterial({color, roughness, metalness});
   const jacket = material(jacketColor, .76), pants = material(0x1d2b44, .88);
-  const helm = material(0xf2f5fa, .38), gog = material(0xff9f1c, .2, .34);
+  const helm = material(0xf2f5fa, .38);
+  const gog = new T.MeshPhysicalMaterial({color:0xff9f1c,roughness:.23,metalness:.12,
+    clearcoat:1,clearcoatRoughness:.13,map:lensReflection(),emissive:0x100b05});
   const skiM = material(0xffd23f, .42), rubber = material(0x171f28, .79);
   const steel = material(0x9aaab3, .44, .62), pack = material(0x293a45, .89);
   const bootShell = material(0x39434b, .46), webbing = material(0x202933, .98);
@@ -76,6 +120,10 @@ function createRider(jacketColor) {
   const gloveLeather=material(0x35434f,.57);
   const fleece=material(0x313d49,.98), lensFrame=material(0x313b47,.43);
   const fastener=material(0xd0d8da,.44,.46), hiVis=material(0xe99541,.63);
+  const badgeMaterial=new T.MeshStandardMaterial({color:0xf1ebdf,map:equipmentBadge(),roughness:.86});
+  const ripstop=material(0x405363,.86), ripstopTrim=material(0x71828c,.88);
+  const face=material(0xb68a74,.78), stormMask=material(0x152c3c,.91);
+  const bootCuff=material(0x253747,.54);
   gloveLeather.morphTargets=true;
   gloveLeather.morphNormals=true;
   skiM.vertexColors = true;
@@ -126,21 +174,49 @@ function createRider(jacketColor) {
     geo.computeVertexNormals();
     mesh(parent, geo, strapFabric);
   }
+  function patch(parent, width, height, x, y, z, facing=0) {
+    const badge=mesh(parent,new T.PlaneGeometry(width,height),badgeMaterial,x,y,z);
+    badge.rotation.y=facing;
+    badge.castShadow=false;
+    return badge;
+  }
+  function zipPull(parent, x,y,z,angle=0) {
+    const pull=mesh(parent,new T.TorusGeometry(.009,.0025,7,14),zipper,x,y,z);
+    pull.scale.set(.73,1.31,1);
+    pull.rotation.z=angle;
+    return pull;
+  }
   const low = joint(g, 0, .97, 0);
   const up = joint(low, 0, 0, 0);
   const head = joint(up, 0, .705, .025);
   ellipsoid(head, fleece, 0, -.034, .015, .112, .123, .112);
+  ellipsoid(head, face, 0,-.024,.087,.097,.037,.036);
+  ellipsoid(head, stormMask, 0,-.071,.080,.100,.057,.049);
   ellipsoid(up, fleece, 0,.610,.003,.104,.071,.098);
+  const hood=mesh(up,equipmentLoft([
+    [-.136,.061,.582,.016],[-.112,.116,.580,.044],[-.064,.119,.594,.043],
+    [-.023,.102,.607,.034],[.023,.095,.605,.026],[.066,.073,.597,.020],[.086,.016,.579,.012]
+  ]),fleece);
+  hood.castShadow=false;
+  cord(up,webbing,[[-.095,.595,.061],[-.116,.610,.002],[-.111,.621,-.066],[0,.642,-.127],
+    [.111,.621,-.066],[.116,.610,.002],[.095,.595,.061]],.0043);
   ellipsoid(head, helm, 0, .047, -.027, .130, .109, .145);
   ellipsoid(head, rubber, 0, .018, -.042, .131, .019, .13);
   mesh(head, visorShape(.133,.054,.002), lensFrame, 0,.021,.015);
   gog.vertexColors = true;
   mesh(head, visorShape(.122,.044,.009,true), gog, 0,.023,.016);
+  cord(head,fleece,[[-.083,-.047,.109],[-.052,-.056,.122],[0,-.057,.130],[.052,-.056,.122],[.083,-.047,.109]],.0029);
+  for(let stitch=0;stitch<5;stitch++) {
+    const x=(stitch-2)*.014;
+    cord(head,lensFrame,[[x,-.073,.129],[x,-.087,.125],[x,-.097,.122]],.0017);
+  }
   for (const side of [-1,1]) {
     ellipsoid(head, rubber, side*.126,-.035,-.022,.021,.051,.052);
     ellipsoid(head, fleece, side*.139,-.039,-.022,.010,.035,.039);
     cord(head, webbing, [[side*.117,.031,.080],[side*.131,.027,.011],[side*.115,.025,-.087],[side*.075,.027,-.144]], .011);
     ellipsoid(head, lensFrame, side*.130,.027,.024,.014,.021,.015);
+    ellipsoid(head, fastener, side*.143,.026,.024,.004,.006,.006);
+    cord(head, ripstop, [[side*.126,.052,-.064],[side*.117,.083,-.078],[side*.091,.115,-.103]],.006);
     cord(head, lensFrame, [[side*.135,-.024,.001],[side*.115,-.088,.017],[side*.064,-.121,.037],[0,-.130,.040]],.0045);
     for (let n=0;n<3;n++) {
       const x=side*(.048+n*.023), y=.145-n*.010;
@@ -151,14 +227,24 @@ function createRider(jacketColor) {
   const backpack = new T.Group();
   backpack.position.set(0,.349,-.165);
   up.add(backpack);
-  ellipsoid(backpack, webbing, 0,.025,.018,.151,.212,.068);
-  ellipsoid(backpack, pack, 0,0,-.043,.146,.208,.083);
-  ellipsoid(backpack, webbing, 0,-.090,-.091,.122,.098,.039);
-  ellipsoid(backpack, pack, 0,-.090,-.117,.103,.069,.025);
+  mesh(backpack,equipmentLoft([
+    [-.213,.061,.018,.049],[-.194,.101,.030,.076],[-.142,.132,.037,.093],
+    [-.048,.149,.043,.083],[.048,.145,.040,.083],[.117,.124,.034,.074],
+    [.171,.097,.026,.059],[.195,.061,.023,.042],[.201,.021,.017,.022]
+  ]).rotateX(-Math.PI/2),pack);
+  ellipsoid(backpack, ripstop, 0,-.071,-.103,.117,.115,.032);
+  ellipsoid(backpack, webbing, 0,-.165,-.078,.109,.040,.026);
+  patch(backpack,.075,.038,0,-.095,-.137,Math.PI);
+  for(const side of [-1,1]) {
+    cord(backpack,ripstopTrim,[[side*.092,.076,-.107],[side*.114,.038,-.110],
+      [side*.116,-.063,-.110],[side*.097,-.134,-.118]],.0025);
+    cord(backpack,webbing,[[side*.07,-.151,-.114],[side*.078,-.171,-.126],[side*.09,-.181,-.101]],.005);
+  }
   cord(backpack, webbing, [[-.121,.132,-.073],[-.144,.011,-.081],[-.120,-.117,-.092],[-.081,-.178,-.084],
     [0,-.194,-.072],[.081,-.178,-.084],[.120,-.117,-.092],[.144,.011,-.081],[.121,.132,-.073]],.0036);
   cord(backpack, zipper, [[-.106,.096,-.104],[-.064,.147,-.115],[0,.161,-.117],[.066,.145,-.115],[.109,.092,-.104]], .0037);
   ellipsoid(backpack, zipper, .088,.125,-.121,.012,.019,.006);
+  zipPull(backpack,.093,.114,-.122,-.38);
   cord(backpack, webbing, [[-.056,.179,-.018],[-.041,.224,-.036],[.044,.225,-.033],[.06,.176,-.020]], .008);
   for (const side of [-1,1]) {
     webStrap(up, [[side*.111,.519,-.123],[side*.121,.576,-.026],[side*.122,.557,.065],
@@ -172,6 +258,14 @@ function createRider(jacketColor) {
   ellipsoid(up, zipper, .036,.39,.157,.021,.013,.008);
   ellipsoid(up, rubber, .036,.39,.163,.012,.008,.005);
   ellipsoid(up, hiVis, -.019,.492,.145,.009,.021,.007);
+  patch(up,.055,.029,.059,.457,.132);
+  zipPull(up,.003,.521,.131,-.13);
+  for (const side of [-1,1]) {
+    cord(up,lensFrame,[[side*.065,.357,.14],[side*.095,.332,.136],[side*.114,.305,.124]],.0030);
+    cord(up,zipper,[[side*.065,.356,.143],[side*.094,.331,.139],[side*.113,.305,.127]],.0016);
+    zipPull(up,side*.076,.348,.145,-side*.55);
+    cord(up,hiVis,[[side*.068,.320,.137],[side*.067,.306,.137],[side*.065,.298,.135]],.0018);
+  }
   cord(up, webbing, [[-.019,.498,.148],[-.019,.482,.154],[-.020,.464,.141]],.003);
 
   const skis = new T.Group(), arms = [], legs = [];
@@ -219,7 +313,11 @@ function createRider(jacketColor) {
       [-.129,.002,-.090,.005],[-.11,.074,-.097,.013],[-.064,.08,-.103,.014],
       [.095,.072,-.105,.015],[.159,.063,-.102,.014],[.188,.035,-.089,.012],[.196,.002,-.086,.004]
     ]), rubber);
-    ellipsoid(boot, lensFrame, 0,.041,-.040,.075,.074,.063);
+    for(const z of [-.105,-.073,.118,.147,.169]) {
+      const profile=z>.13?.060:.070;
+      cord(boot,lensFrame,[[-profile,-.103,z],[-profile*.68,-.110,z],[profile*.68,-.110,z],[profile,-.103,z]],.0058);
+    }
+    ellipsoid(boot, bootCuff, 0,.041,-.040,.075,.074,.063);
     ellipsoid(boot, rubber, 0,.081,-.036,.070,.024,.055);
     cord(boot, hiVis, [[-.060,.081,-.039],[-.050,.094,-.010],[0,.096,.009],[.050,.094,-.010],[.06,.081,-.039]],.007);
     for (const [z,y] of [[-.055,.073],[.028,.064],[.107,.007]]) {
@@ -228,10 +326,19 @@ function createRider(jacketColor) {
       ellipsoid(boot, releaseLever, side*.065,y-.031,z+.007,.011,.017,.013);
       ellipsoid(boot, fastener, -side*.058,y-.039,z,.010,.011,.013);
     }
+    const bootLabel=patch(boot,.054,.023,side*.076,-.021,-.025,side*Math.PI/2);
+    bootLabel.rotation.z=side*.17;
+    cord(boot, hiVis, [[side*.070,-.050,-.089],[side*.077,-.056,-.046],
+      [side*.069,-.057,.003],[side*.067,-.061,.030]],.0031);
     const upper = joint(up, side*.189, .476, 0);
     upper.rotation.z = side*.30;
     const elbow = joint(upper, 0, -.305, 0);
     const hand = joint(elbow, 0, -.278, 0);
+    if(side===-1){
+      const pass=patch(elbow,.038,.018,side*.022,-.138,.060);
+      pass.rotation.z=.18;
+      cord(elbow,ripstop,[[side*.041,-.193,.050],[side*.048,-.160,.053],[side*.048,-.126,.056]],.0026);
+    }
     ellipsoid(hand, webbing, 0,.003,0,.040,.026,.029);
     ellipsoid(hand, gloveLeather, 0,-.035,-.012,.036,.042,.018);
     ellipsoid(hand, rubber, 0,-.043,.004,.033,.031,.013);
@@ -277,7 +384,7 @@ function createRider(jacketColor) {
 function batchRiderGear(parent) {
   const groups=new Map();
   for(const part of parent.children) {
-    if(!part.isMesh||part.material.vertexColors||part.morphTargetInfluences)continue;
+    if(!part.isMesh||part.material.vertexColors||part.material.map||part.morphTargetInfluences)continue;
     if(!groups.has(part.material))groups.set(part.material,[]);
     groups.get(part.material).push(part);
   }
@@ -314,7 +421,7 @@ function batchRiderGear(parent) {
 }
 
 function visorShape(width,height,offset,tint=false) {
-  const outline=48, rings=7, vertices=[], colors=[], faces=[];
+  const outline=48, rings=7, vertices=[], colors=[], uv=[], faces=[];
   for(let ring=0;ring<=rings;ring++) {
     for(let i=0;i<outline;i++) {
       const a=i*Math.PI*2/outline, c=Math.cos(a), s=Math.sin(a);
@@ -322,6 +429,7 @@ function visorShape(width,height,offset,tint=false) {
       const y=Math.sign(s)*Math.abs(s)**.76*ring/rings;
       const bridge=y<0?.014*Math.exp(-x*x*20)*(-y):0;
       vertices.push(x*width,y*height+bridge,.129-.058*x*x-.010*y*y+offset);
+      uv.push(.5+.5*x,.5+.5*y);
       const highlight=Math.exp(-(((y-.29-x*.34)*6)**2))*.22;
       colors.push(.53+.30*(y*.5+.5)+highlight,.54+.20*(y*.5+.5)+highlight,.67+.27*(y*.5+.5));
     }
@@ -332,6 +440,7 @@ function visorShape(width,height,offset,tint=false) {
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   if(tint)geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.setIndex(faces);
   geo.computeVertexNormals();
@@ -473,7 +582,7 @@ function poseRider(rider, input, dt) {
   const {
     speed=0, steer=0, grounded=false, air=false, grinding=false, crash=false, tuck=false,
     brake=false, charge=0, impact=0, time=0, airTime=0, pitchRate=0, yawRate=0,
-    rollRate=0, landing=0, grab, turnLoad, surface, switchStance=false
+    rollRate=0, landing=0, grab, turnLoad, edgeAngle, compression, surface, switchStance=false
   }=input;
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const mix=(a,b,t)=>a+(b-a)*t;
@@ -527,6 +636,7 @@ function poseRider(rider, input, dt) {
     absorption=(.10+.23*strength)*(age<.092?ease(age/.092):1-ease((age-.092)/recovery));
     if(age>.092+recovery)rider.landingMotion=null;
   }
+  if(compression!==undefined)absorption=grounded?.36*Math.min(1,compression):0;
   const plant=riderPlantPhase(rider,input,dt);
   const crouched=grounded ? .063+.18*(tuck&&!skating)+.17*charge+absorption+.065*brake+.045*Math.abs(carve)
     :grinding?.17:crash?.17:.075+spin*.11+amount*.18-pop*.055+landing*.071;
@@ -535,7 +645,7 @@ function poseRider(rider, input, dt) {
     follow('hipY',.957-crouched,absorption>0?31:20),
     follow('hipZ',-.045-.13*charge-.39*absorption+(tuck?.054:0)+.057*pop,20)
   );
-  const skid=grounded&&brake&&speed>7 ? (steer<0?-1:1)*.57 : 0;
+  const skid=grounded&&brake&&speed>7 ? (steer<0?-1:1)*(edgeAngle===undefined?.57:.11) : 0;
   rider.low.rotation.y=follow('hipsYaw',skid+carve*.10-amount*(pose?.turn||0)*.17,15);
   rider.low.rotation.z=follow('pelvisBank',carve*.35,15);
   rider.up.rotation.set(
@@ -560,7 +670,8 @@ function poseRider(rider, input, dt) {
     const z=follow('footZ'+i,mix(-.078*side*carve+.04*skating*side+stumble,foot[2],amount),19);
     const yaw=follow('skiYaw'+i,skid+(brake&&speed<=7?-side*.22:0)-side*amount*(pose?.cross?.76:.08),19);
     const skiPitch=follow('skiPitch'+i,air ? -.18*pop+amount*(pose?.pitch||0) : 0,19);
-    const bank=follow('skiBank'+i,carve*(.53+(side*carve>0?.11:0))+amount*(pose?.cross?side*.22:0),17);
+    const cut=grounded&&edgeAngle!==undefined?edgeAngle*(switchStance?-1:1)*.78:carve*.54;
+    const bank=follow('skiBank'+i,cut*(side*carve>0?1:.91)+amount*(pose?.cross?side*.22:0),17);
     ski.position.set(x,grounded?0:Math.max(0,y),z);
     ski.rotation.set(skiPitch,yaw,bank);
     if(grounded) {
@@ -736,8 +847,11 @@ function buildRiderSuit(rig, bones) {
     const sleeve=Math.exp(-(((a-.285)*15)**2+((y-1.185)*11)**2));
     const knee=Math.exp(-(((y-.525)*11)**2));
     const waist=Math.exp(-(((y-1.100)*18)**2));
-    const drape=.004*Math.sin(62*y+25*a)*sleeve+.003*Math.sin(y*83+a*31)*knee*front
-      +.003*Math.cos(y*55+a*19)*waist;
+    const cuff=Math.exp(-(((y-.205)*22)**2));
+    const relaxedFold=.0036*Math.sin(y*52+a*38+z*21)*sleeve;
+    const drape=relaxedFold+.0025*Math.sin(77*y+19*a)*sleeve
+      +.0031*Math.sin(y*83+a*31)*knee*front
+      +.003*Math.cos(y*55+a*19)*waist+.0028*Math.sin(y*117-z*23)*cuff;
     return iso+drape+.0008*Math.sin(81*y+9*x)*Math.cos(13*x+15*z);
   }
   // Surface nets connect the garment over the underlying body volumes without internal seams.
@@ -815,11 +929,23 @@ function buildRiderSuit(rig, bones) {
     if(py>1.094&&py<1.131&&absX<.191)fabric*=.74;
     if(py>.171&&py<.224&&absZ>.025)fabric*=.74;
     if(py>1.34&&py<1.39&&absX>.225&&pz>.027)fabric*=.84;
-    if(py>.687&&py<.746&&absX>.119&&pz>.044) {
-      const cargo=Math.abs(py-.715+.14*(absX-.14));
-      fabric*=.58+.42*smoothstep(.006,.020,cargo);
+    if(py>.65&&py<.80&&absX>.119&&pz>.030) {
+      const cargoY=py+.16*(absX-.14);
+      const cargoPanel=(1-smoothstep(.054,.073,Math.abs(cargoY-.728)))*smoothstep(.118,.14,absX);
+      const opening=1-smoothstep(.004,.012,Math.abs(cargoY-.756));
+      fabric*=1-cargoPanel*(.13+.33*opening);
     }
-    colors.push(fabric,fabric,fabric);
+    const torso=(1-smoothstep(.197,.23,absX))*smoothstep(1.09,1.14,py);
+    const seam=1-smoothstep(.006,.021,Math.abs(py-1.425+(absX-.10)*.31));
+    const upperYoke=smoothstep(1.43,1.475,py+(absX-.09)*.39)*torso;
+    const sidePanel=smoothstep(.146,.192,absX)*(1-smoothstep(.027,.065,absZ))*torso;
+    const cuff=smoothstep(.247,.281,absX)*(1-smoothstep(1.041,1.129,py));
+    const forearm=smoothstep(.267,.312,absX)*(1-smoothstep(1.16,1.27,py))*smoothstep(1.025,1.07,py);
+    const hem=(1-smoothstep(1.089,1.141,py))*smoothstep(1.068,1.089,py)*(1-smoothstep(.180,.205,absX));
+    const shoulderBlock=upperYoke*.74+sidePanel*.45;
+    const shell=fabric*(1-.52*shoulderBlock-.12*seam*torso-.48*forearm-.30*cuff-.46*hem);
+    const stitched=(1-smoothstep(.004,.013,Math.abs(py-1.42+(absX-.10)*.31)))*torso;
+    colors.push(shell*(1-.11*forearm-.055*stitched),shell,shell*(1+.18*forearm+.10*stitched));
   }
   function quad(a,b,c,d,positive) {
     if (Math.min(a,b,c,d)<0) return;
