@@ -228,5 +228,77 @@ do $$ begin
   alter publication supabase_realtime add table public.announcements;
 exception when duplicate_object then null; end $$;
 
+-- ---------------- friends: a request from a to b, accepted by b ----------------
+create table if not exists public.friends (
+  a uuid not null default auth.uid() references public.players(id) on delete cascade,
+  b uuid not null references public.players(id) on delete cascade,
+  accepted boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a <> b)
+);
+create unique index if not exists friends_pair on public.friends (least(a, b), greatest(a, b));
+alter table public.friends enable row level security;
+drop policy if exists "see own friendships" on public.friends;
+drop policy if exists "send requests" on public.friends;
+drop policy if exists "accept requests" on public.friends;
+drop policy if exists "remove friendships" on public.friends;
+create policy "see own friendships" on public.friends for select to authenticated using (auth.uid() in (a, b));
+create policy "send requests" on public.friends for insert to authenticated with check (a = auth.uid() and not accepted);
+create policy "accept requests" on public.friends for update to authenticated using (b = auth.uid()) with check (b = auth.uid());
+create policy "remove friendships" on public.friends for delete to authenticated using (auth.uid() in (a, b));
+grant select, delete on public.friends to authenticated;
+grant insert (b) on public.friends to authenticated;
+grant update (accepted) on public.friends to authenticated;
+-- at most 100 friendships and requests per player
+create or replace function public.friends_cap() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from friends where a = new.a or b = new.a) >= 100 then raise exception 'friend list is full'; end if;
+  return new;
+end $$;
+drop trigger if exists friends_cap on public.friends;
+create trigger friends_cap before insert on public.friends for each row execute function public.friends_cap();
+do $$ begin
+  alter publication supabase_realtime add table public.friends;
+exception when duplicate_object then null; end $$;
+
+-- ---------------- custom maps: built in the map editor, shared with editors ----------------
+create table if not exists public.custom_maps (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references public.players(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  doc jsonb not null default '{}' check (pg_column_size(doc) < 200000),
+  editors uuid[] not null default '{}' check (cardinality(editors) <= 20),
+  public boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.custom_maps enable row level security;
+drop policy if exists "see shared maps" on public.custom_maps;
+drop policy if exists "create own maps" on public.custom_maps;
+drop policy if exists "edit maps" on public.custom_maps;
+drop policy if exists "delete own maps" on public.custom_maps;
+create policy "see shared maps" on public.custom_maps for select using (public or owner_id = auth.uid() or auth.uid() = any(editors));
+create policy "create own maps" on public.custom_maps for insert to authenticated with check (owner_id = auth.uid());
+create policy "edit maps" on public.custom_maps for update to authenticated
+  using (owner_id = auth.uid() or auth.uid() = any(editors)) with check (owner_id = auth.uid() or auth.uid() = any(editors));
+create policy "delete own maps" on public.custom_maps for delete to authenticated using (owner_id = auth.uid());
+grant select on public.custom_maps to anon, authenticated;
+grant insert (name, doc, editors, public) on public.custom_maps to authenticated;
+grant update (name, doc, editors, public) on public.custom_maps to authenticated;
+grant delete on public.custom_maps to authenticated;
+-- editors may change the map but not who can edit or see it; at most 20 maps per player
+create or replace function public.custom_maps_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if (select count(*) from custom_maps where owner_id = new.owner_id) >= 20 then raise exception 'you can keep up to 20 maps'; end if;
+  elsif old.owner_id <> auth.uid() then
+    new.editors := old.editors; new.public := old.public;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists custom_maps_guard on public.custom_maps;
+create trigger custom_maps_guard before insert or update on public.custom_maps for each row execute function public.custom_maps_guard();
+
 -- After you create your own account in the game and pick a username, make yourself owner (change the name):
 -- update public.players set role = 'owner' where lower(username) = lower('zyxanite');

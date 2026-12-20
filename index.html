@@ -118,6 +118,21 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
 .adm{display:grid;grid-template-columns:1.4fr .8fr auto auto 1fr;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
 .adm input[type=text],.adm input[type=number]{width:100%}
 .adm button{padding:7px 12px;font-size:13px}
+#ed{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;width:min(980px,calc(100vw - 24px))}
+#ed .row{margin:0;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+#ed button{padding:6px 10px;font-size:13px}
+#ed button.on{outline:2px solid var(--ice)}
+#ed input{width:70px;font:600 13px Rubik;background:#13294a;color:#fff;border:1px solid var(--line);border-radius:8px;padding:5px}
+#ed label{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:4px}
+#edStat{font-size:12px;color:var(--mut)}
+.fr{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.fr b{flex:1;overflow:hidden;text-overflow:ellipsis}
+.fr small{color:var(--mut);font-size:12px}
+.fr button{padding:5px 10px;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:#4a5670;flex:none}
+.dot.on{background:#3ddc84}
+#inv{position:fixed;top:14px;right:14px;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:8px;align-items:center;font-size:14px;max-width:calc(100vw - 28px)}
+#inv button{padding:5px 10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -153,7 +168,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <p class="tag">Thirteen mountains and an endless run. Flips, corks, grabs, rails and boxes. Pick a run and send it.</p>
     <div id="daily"></div>
     <div id="maps" class="grid"></div>
-    <div class="row"><button id="bShop" class="pri">Shop</button><button id="bAcct">Log in</button><button id="bAdmin" class="hidden">Admin</button><button id="bSet">Settings</button><button id="bHow">Controls &amp; tricks</button></div>
+    <div class="row"><button id="bShop" class="pri">Shop</button><button id="bAcct">Log in</button><button id="bAdmin" class="hidden">Admin</button><button data-act="friends">Friends</button><button data-act="editor">Map editor</button><button id="bSet">Settings</button><button id="bHow">Controls &amp; tricks</button></div>
     <p id="who" style="color:var(--mut);font-size:13px;margin:12px 0 0"></p>
   </div>
 </div>
@@ -165,6 +180,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <button data-act="restart">Restart run</button>
     <button data-act="settings">Settings</button>
     <button data-act="how">Controls &amp; tricks</button>
+    <button data-act="edback" class="edback hidden">Back to editor</button>
     <button data-act="menu">Main menu</button>
   </div>
 </div>
@@ -174,7 +190,7 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <h2 id="rTitle">Run complete</h2>
     <div id="rStats"></div>
     <p id="rRank" role="status"></p>
-    <div class="row"><button class="pri" data-act="restart">Ride again</button><button data-act="rlb">Leaderboard</button><button data-act="next">Next mountain</button><button data-act="menu">Menu</button></div>
+    <div class="row"><button class="pri" data-act="restart">Ride again</button><button data-act="rlb">Leaderboard</button><button data-act="next">Next mountain</button><button data-act="edback" class="edback hidden">Back to editor</button><button data-act="menu">Menu</button></div>
   </div>
 </div>
 
@@ -250,6 +266,39 @@ body.slow canvas{filter:saturate(.7) contrast(1.06)}
     <div class="row"><button class="pri" data-act="close">Done</button></div>
   </div>
 </div>
+
+<div id="friends" class="ov hidden">
+  <div class="panel wide">
+    <h2>Friends</h2>
+    <p id="frMsg" role="status" style="font-size:13px;color:var(--mut);margin:0 0 10px">Add friends by username, then ride the same mountain together in a party.</p>
+    <div class="row" style="margin-top:0"><input id="frName" type="text" maxlength="20" placeholder="Username" aria-label="Friend's username"><button data-act="fradd">Add friend</button></div>
+    <h3>Party</h3>
+    <div id="party"></div>
+    <h3>Friends</h3>
+    <div id="frList"></div>
+    <div class="row"><button class="pri" data-act="close">Done</button></div>
+  </div>
+</div>
+
+<div id="edmaps" class="ov hidden">
+  <div class="panel wide">
+    <h2>Map editor</h2>
+    <p style="font-size:13px;color:var(--mut);margin:0 0 10px">Build your own run with kickers, rails, boxes, trees, rocks and coins. Friends you add as editors can build with you live. Custom maps are for fun: they are not ranked and coins picked up there are not kept.</p>
+    <div class="row" style="margin-top:0"><input id="edNew" type="text" maxlength="40" placeholder="Map name" aria-label="New map name"><select id="edBase" aria-label="Theme"></select><button class="pri" data-act="ednew">Create map</button></div>
+    <p id="edMsg" role="status" style="font-size:13px;color:var(--mut);margin:8px 0"></p>
+    <div id="edList"></div>
+    <div class="row"><button data-act="close">Done</button></div>
+  </div>
+</div>
+
+<div id="ed" class="hidden">
+  <div class="row" id="edTools"></div>
+  <div class="row"><label>Theme <select id="edTheme"></select></label><label>Length <input id="edLen" type="number" min="200" max="2000" step="50"></label><label>Width <input id="edW" type="number" min="20" max="80" step="2"></label>
+    <button class="pri" data-act="edride">Test ride</button><button data-act="edinv" id="edInvB">Editors</button><button data-act="edpub" id="edPub">Private</button><button data-act="edexit">Exit</button></div>
+  <div class="row hidden" id="edInv"></div>
+  <div id="edStat" role="status"></div>
+</div>
+<div id="inv" class="hidden" role="alert"><span id="invTxt"></span><button class="pri" data-act="invjoin">Join</button><button data-act="invno">Dismiss</button></div>
 
 <div id="admin" class="ov hidden">
   <div class="panel wide">
@@ -517,6 +566,8 @@ function ensureChunks(z){
   while(chunks.length>1&&chunks[0].z1<z-100){const c=chunks.shift();world.remove(c.g);disposeGroup(c.g);
     for(const k of [...treeGrid.keys()])if(k*10<c.z1)treeGrid.delete(k);
     M.kickers=M.kickers.filter(k=>k[0]>=c.z1);jibs=jibs.filter(j=>j.z1>=c.z1);coins=coins.filter(o=>o.oz>=c.z1)}}
+function mkJib(ty,x0,za,x1,zb){const T=JT[ty],j={type:ty,label:T.label,x0,z0:za,x1,z1:zb,dx:x1-x0,dz:zb-za,w:T.w,arc:T.arc,y0:H(x0,za)+T.h,y1:H(x1,zb)+(T.h1||T.h)};
+  j.L2=j.dx*j.dx+j.dz*j.dz;j.L=Math.sqrt(j.L2+(j.y1-j.y0)**2)+j.arc*.8;return j}
 function buildChunk(m,z0,z1,grp,r,c){
   if(c.endless)for(let z=Math.max(z0+40,90);z<z1-12;z+=60+r()*45){const h=1.8+r()*3;m.kickers.push([z,(r()*2-1)*(m.W2-12),h,Math.min(13,4+h*2.4),7+r()*2])}
   const ext=55,xmax=m.W2+ext,sx=m.pipe?.5:1,p=m.pipe,nv=new V3();
@@ -553,12 +604,16 @@ function buildChunk(m,z0,z1,grp,r,c){
   for(let i=0,tries=0;i<c.jibs&&tries<c.jibs*30;tries++){const ty=['rail','box','rainbow','down'][Math.floor(r()*4)],T=JT[ty],L=T.l[0]+r()*(T.l[1]-T.l[0]);
     const x0=(r()*2-1)*ox,za=c.lo+r()*Math.max(0,c.hi-c.lo-L),x1=clamp(x0+(ty==='box'?0:(r()*2-1)*L*.2),-ox,ox),zb=za+L;
     if(zb>c.hi||near(x0,za)||near(x1,zb)||near((x0+x1)/2,(za+zb)/2)||jibs.some(o=>Math.abs((o.x0+o.x1)/2-(x0+x1)/2)<7&&za<o.z1+10&&zb>o.z0-10))continue;
-    const j={type:ty,label:T.label,x0,z0:za,x1,z1:zb,dx:x1-x0,dz:zb-za,w:T.w,arc:T.arc,y0:H(x0,za)+T.h,y1:H(x1,zb)+(T.h1||T.h)};
-    j.L2=j.dx*j.dx+j.dz*j.dz;j.L=Math.sqrt(j.L2+(j.y1-j.y0)**2)+j.arc*.8;jibs.push(j);mine.push(j);i++}
+    const j=mkJib(ty,x0,za,x1,zb);jibs.push(j);mine.push(j);i++}
+  // hand-placed items from the map editor: a centre point, a turn and a size
+  const place=m.place||[];
+  for(const it of place){const T=JT[it.t];if(!T)continue;const L=(T.l[0]+T.l[1])/2*it.s,sx=Math.sin(it.a)*L/2,sz=Math.cos(it.a)*L/2;
+    const j=mkJib(it.t,it.x-sx,it.z-sz,it.x+sx,it.z+sz);jibs.push(j);mine.push(j)}
   // trees
   const tr=[],dummy=new THREE.Object3D(),tc=new THREE.Color();
   for(let i=0;i<c.trees;i++){const s=r()<.5?-1:1;tr.push({x:s*(m.W2+3+r()*48),z:z0+5+r()*(z1-z0-15),s:.8+r()*.9})}
   for(let i=0;i<c.inner;i++){const x=(r()*2-1)*(m.W2-2),z=c.lo+r()*(c.hi-c.lo);if(!blocked(x,z))tr.push({x,z,s:.75+r()*.6})}
+  for(const it of place)if(it.t==='tree')tr.push({x:it.x,z:it.z,s:.5+.5*it.s});
   const n=tr.length;
   if(n){const parts=[[new THREE.CylinderGeometry(.18,.28,1.8,6),0x5b3a24,.9,1],[new THREE.ConeGeometry(1.9,4,8),m.night?0x14301f:0x1f5233,3.2,1],[new THREE.ConeGeometry(1.3,3.2,8),m.night?0x183a26:0x266040,5.2,1],[new THREE.ConeGeometry(.75,1.6,8),0xf4f8ff,6.7,0]];
     for(const [g,cl,y,vary] of parts){const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),n);im.castShadow=true;im.receiveShadow=!vary;im.frustumCulled=false;
@@ -569,6 +624,7 @@ function buildChunk(m,z0,z1,grp,r,c){
   const obs=[];const oxo=m.pipe?m.pipe.f-1.5:m.W2-2;
   for(let tries=0;obs.length<c.obs&&tries<c.obs*20;tries++){const x=(r()*2-1)*oxo,z=c.lo+r()*(c.hi-c.lo);if(blocked(x,z)||obs.some(o=>Math.hypot(o.x-x,o.z-z)<6))continue;
     if(m.ice||r()<.65){const sc=.6+r()*1.1;obs.push({x,z,s:sc,r:.95*sc,h:.55*sc,msg:m.ice?'Ice block!':'Rock!',rock:1})}else obs.push({x,z,s:1,r:.6,h:2,msg:'Snowman!'})}
+  for(const it of place){const sc=.85*it.s;if(it.t==='rock')obs.push({x:it.x,z:it.z,s:sc,r:.95*sc,h:.55*sc,msg:m.ice?'Ice block!':'Rock!',rock:1});else if(it.t==='snowman')obs.push({x:it.x,z:it.z,s:1,r:.6,h:2,msg:'Snowman!'})}
   const rocks=obs.filter(o=>o.rock),men=obs.filter(o=>!o.rock);
   if(rocks.length){const im=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:m.ice?.25:.95,flatShading:true}),rocks.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;
     rocks.forEach((o,i)=>{dummy.position.set(o.x,H(o.x,o.z)+.2*o.s,o.z);dummy.scale.set(o.s*1.2,o.s*.75,o.s);dummy.rotation.set(0,o.x*5+o.z,0);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,tc.set(m.rockCol||(m.night?0x3a4252:0x5d6573)).offsetHSL(0,0,Math.sin(o.z)*.05))});grp.add(im)}
@@ -588,7 +644,8 @@ function buildChunk(m,z0,z1,grp,r,c){
   // coins: short lines down the run, arcs over kickers, crevasses and cliffs, and a line along every rail
   const cx=m.pipe?m.pipe.f-2:m.W2-4;
   const addCoin=(x,z,y)=>{if(coins.length<COINMAX&&!treeHit(x,z,H(x,z)+.5,1)){const yy=y==null?H(x,z)+1:y;coins.push({x,y:yy,z,ox:x,oy:yy,oz:z,taken:false})}};
-  for(let z=Math.max(55,z0+20);z<(c.endless?z1:m.len-25);z+=38){const x0=(r()*2-1)*cx,dx=(r()*2-1)*.5;for(let j=0;j<6;j++){const x=clamp(x0+dx*j*3,-cx,cx),zz=z+j*3;if(!blocked(x,zz))addCoin(x,zz)}}
+  for(const it of place)if(it.t==="coin")for(let j=-2;j<=2;j++)addCoin(it.x+Math.sin(it.a)*j*2.5,it.z+Math.cos(it.a)*j*2.5);
+  if(!m.custom)for(let z=Math.max(55,z0+20);z<(c.endless?z1:m.len-25);z+=38){const x0=(r()*2-1)*cx,dx=(r()*2-1)*.5;for(let j=0;j<6;j++){const x=clamp(x0+dx*j*3,-cx,cx),zz=z+j*3;if(!blocked(x,zz))addCoin(x,zz)}}
   for(const k of m.kickers)if(k[0]>=z0&&k[0]<z1){const yl=H(k[1],k[0]-.05);for(let j=0;j<6;j++)addCoin(k[1],k[0]+3+j*(1.5+k[3]*.12),yl+1+(1+k[2]*.9)*Math.sin(Math.PI*(j+.6)/6.5))}
   for(const j of mine)for(const t of[.15,.4,.65,.9]){jibPt(j,t,nv);addCoin(nv.x,nv.z,nv.y+1.1)}
   if(!c.endless){for(const v of m.crevs){const x=(v.x0+v.x1)/2,y=H(x,v.z-v.w/2-1);for(let j=-1;j<=1;j++)addCoin(x,v.z+j*2.2,y+1.6+(j?0:.5))}
@@ -684,6 +741,7 @@ addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&e.target.tagName!=='INPUT')e.preventDefault();
   down.add(e.code);if(e.repeat)return;
   if(e.code==='Escape'&&overlayStack.length){closeOverlay();return}
+  if(state==='edit'){if(e.target.closest&&e.target.closest('input,select'))return;if(e.code==='Escape')edClose();else if(e.code==='KeyR')edTurn(e.shiftKey?-1:1);return}
   if(is('pause',e.code)){if(state==='play')setState('pause');else if(state==='pause')setState('play');return}
   if(state==='play'){if(is('camera',e.code))cycleCam();if(is('restart',e.code))restart()}
 });
@@ -742,7 +800,7 @@ const TOD=[null,
   {sky:[0x4aa3ff,0xdff1ff],fog:0xdcefff,sun:1.05,sunCol:0xffffff,hemi:.75,mtn:0xa9c3e0},
   {sky:[0x34407e,0xff9259],fog:0xffbf96,sun:.95,sunCol:0xff8c4a,hemi:.55,mtn:0x8d6f8f,sunDir:[-70,14,40]},
   {sky:[0x050a1a,0x1b2a4a],fog:0x111a30,sun:.35,sunCol:0x9fb8ff,hemi:.28,mtn:0x23314f,night:true}];
-function loadMap(i,ov){mapIdx=i;const base=MAPS[i],pr=ov||preFor(base),t=TOD[pr.tod|0]||null,sn=clamp(pr.snow|0,0,3);
+function loadMap(i,ov){const base=typeof i==="number"?MAPS[i]:i;if(base===MAPS[i])mapIdx=i;const pr=ov||preFor(base),t=TOD[pr.tod|0]||null,sn=clamp(pr.snow|0,0,3);
   M=Object.assign({},base,{snowAmt:sn,lamp:!!pr.lamp});let fog=base.fog.slice();
   if(t){Object.assign(M,{sky:t.sky,sun:t.sun,sunCol:t.sunCol,hemi:t.hemi,mtn:t.mtn,night:!!t.night,sunDir:t.sunDir});const k=t.night&&!base.night?.4:!t.night&&base.night?2.8:1;fog=[t.fog,fog[1]*k,fog[2]*k]}
   // falling snow thickens the air: shorter, greyer fog, a greyer sky and a weaker sun
@@ -924,7 +982,7 @@ function updateCoins(dt){const t=performance.now()*.003,live=state==='play'&&P.c
   for(let i=0;i<n;i++){const c=coins[i];
     if(live&&!c.taken){let dx=c.x-P.pos.x,dy=c.y-cy,dz=c.z-P.pos.z;
       if(mr){const d=Math.hypot(dx,dy,dz);if(d<mr&&d>.01){const k=Math.min(d,(18+P.vel.length())*dt)/d;c.x-=dx*k;c.y-=dy*k;c.z-=dz*k;dx=c.x-P.pos.x;dy=c.y-cy;dz=c.z-P.pos.z}}
-      if(dx*dx+dz*dz<2.4&&Math.abs(dy)<1.6){c.taken=true;run.coins++;W.coins++;saveW();coinS()}}
+      if(dx*dx+dz*dz<2.4&&Math.abs(dy)<1.6){c.taken=true;run.coins++;if(!M.custom){W.coins++;saveW()}coinS()}}
     const y=c.y+Math.sin(t*.8+i)*.08;
     cDummy.position.set(c.x,y,c.z);cDummy.rotation.set(0,t+i*.4,0);cDummy.scale.setScalar(c.taken?0:1);cDummy.updateMatrix();coinIM.setMatrixAt(i,cDummy.matrix);
     glowPos[i*3]=c.x;glowPos[i*3+1]=c.taken?-1e5:y;glowPos[i*3+2]=c.z}
@@ -979,6 +1037,7 @@ function updateSkier(dt){
 const camPos=new V3(),look=new V3();
 function updateCamera(dt){
   if(state==='menu'){const t=performance.now()*.00005,z=70;cam.position.set(Math.cos(t)*55,H(0,z)+22,z+Math.sin(t)*55-10);cam.lookAt(0,H(0,z+40)+2,z+40);cam.up.set(0,1,0);skyG.position.copy(cam.position);return}
+  if(state==='edit'){edCam(dt);return}
   const p=P.pos,v=P.vel;_a.set(v.x*M.camLat,0,Math.max(v.z,1.5)).normalize();camDir.lerp(_a,1-Math.exp(-2.5*dt)).normalize();
   if(S.cam===2&&P.crashed<=0){const hd=SK.head.getWorldPosition(_b);_c.set(0,0,1).applyQuaternion(P.rq);cam.position.copy(hd).addScaledVector(_c,.15);cam.up.set(0,1,0).applyQuaternion(P.rq);cam.lookAt(_a.copy(hd).addScaledVector(_c,10))}
   else{const d=S.cam===1?S.camDist*2.1:S.camDist,hgt=S.cam===1?6.5:2.1+d*.12;
@@ -1004,19 +1063,21 @@ function updateHUD(){
 }
 
 /* ---------------- states & menus ---------------- */
-const OV=['menu','pause','results','settings','how','shop','prerun','acct','admin','lb'];
+const OV=['menu','pause','results','settings','how','shop','prerun','acct','admin','lb','friends','edmaps'];
 let overlayStack=[];
 function show(id){for(const o of OV)$(o).classList.toggle('hidden',o!==id)}
-function setState(s){if(s==='menu')dropRun();state=s;overlayStack.length=0;$('hud').classList.toggle('hidden',s==='menu');
-  if(s==='menu'){show('menu');renderMaps()}else if(s==='pause')show('pause');else if(s==='play'){show(null);last=performance.now()}else if(s==='finish')show('results')}
-function openOverlay(id){overlayStack.push(OV.find(o=>!$(o).classList.contains('hidden'))||null);show(id);if(id==='settings'){renderSettings();renderBinds()}if(id==='how')renderHow();if(id==='shop')renderShop();if(id==='acct')renderAcct();if(id==='admin')startAdmin()}
+function setState(s){if(s==='menu')dropRun();state=s;overlayStack.length=0;$('hud').classList.toggle('hidden',s==='menu'||s==='edit');$('ed').classList.toggle('hidden',s!=='edit');
+  for(const b of document.querySelectorAll('.edback'))b.classList.toggle('hidden',!ED.open);for(const b of document.querySelectorAll('[data-act=next]'))b.classList.toggle('hidden',!!M.custom);
+  if(s==='menu'){show('menu');renderMaps()}else if(s==='pause')show('pause');else if(s==='play'){show(null);last=performance.now()}else if(s==='finish')show('results');else if(s==='edit'){show(null);edStatus()}}
+function openOverlay(id){overlayStack.push(OV.find(o=>!$(o).classList.contains('hidden'))||null);show(id);if(id==='settings'){renderSettings();renderBinds()}if(id==='how')renderHow();if(id==='shop')renderShop();if(id==='acct')renderAcct();if(id==='admin')startAdmin();if(id==='friends')loadFriends();if(id==='edmaps')renderEdMaps()}
 function closeOverlay(){rebinding=null;ACC.gate=false;const prev=overlayStack.pop();show(prev||null);if(!prev&&state==='pause')show('pause')}
 function finish(){
   state='finish';const best=load('powder.best',{}),b=best[M.id]||{},sc=Math.round(run.score),dist=Math.max(0,Math.round(P.pos.z)),nb=sc>(b.score||0),nt=!M.endless&&(!b.time||run.time<b.time),nd=M.endless&&dist>(b.dist||0);
   if(nb||nt||nd){best[M.id]={score:Math.max(sc,b.score||0),time:nt?run.time:b.time,dist:Math.max(dist,b.dist||0)};save('powder.best',best)}
-  let bonus=Math.floor(sc/1000)+(M.endless?Math.floor(dist/100):0);$('rRank').textContent=RK.live?'':rankWhy()||'Log in to put your runs on the leaderboard.';
+  let bonus=M.custom?0:Math.floor(sc/1000)+(M.endless?Math.floor(dist/100):0);$('rRank').textContent=RK.live?'':rankWhy()||'Log in to put your runs on the leaderboard.';
   if(RK.live){W.coins=Math.max(0,W.coins-run.coins);RK.live=false;bonus=0;submitRun(sc,dist,!rankWhy())}else{W.coins+=bonus;saveW()}
   $('rTitle').textContent=nb&&sc>0?'New best!':M.endless?'Run over':'Run complete';
+  if(NET.room)NET.room.send({type:'broadcast',event:'fin',payload:{id:ACC.id,score:sc}});
   $('rStats').innerHTML='';
   for(const [k,v,hi] of [['Score',sc.toLocaleString(),nb&&sc>0],M.endless?['Distance',dist+' m',nd]:['Time',fmt(run.time),nt],['Best score',Math.max(sc,b.score||0).toLocaleString()],['Top speed',Math.round(run.topSpeed*3.6)+' km/h'],['Longest air',run.maxAir.toFixed(1)+' s'],['Wipeouts',run.crashes],['Coins',run.coins+(bonus?' + '+bonus+' bonus':'')]]){
     const d=document.createElement('div');d.className='stat';d.innerHTML=`<span>${k}</span><b class="${hi?'new':''}"></b>`;d.lastChild.textContent=v;$('rStats').appendChild(d)}
@@ -1062,7 +1123,7 @@ function renderBinds(){const L=$('bindList');L.innerHTML='';
   for(const k in DEF_KEYS){const row=document.createElement('div');row.className='set';const sp=document.createElement('span');sp.textContent=KEY_LABEL[k];
     const b=document.createElement('button');b.className='bind'+(rebinding===k?' wait':'');b.textContent=rebinding===k?'Press a key…':S.keys[k].map(keyName).join(' / ')||'—';b.onclick=()=>{rebinding=k;renderBinds()};row.append(sp,b);L.appendChild(row)}hint()}
 function renderHow(){const L=$('howKeys');L.innerHTML='';for(const k in DEF_KEYS){const d=document.createElement('div');d.innerHTML=S.keys[k].map(c=>'<kbd></kbd>').join('');[...d.children].forEach((e,i)=>e.textContent=keyName(S.keys[k][i]));const t=document.createElement('div');t.textContent=KEY_LABEL[k];L.append(d,t)}}
-document.addEventListener('click',e=>{if(e.target.closest('.ov button'))clickS();const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+document.addEventListener('click',e=>{if(e.target.closest('.ov button'))clickS();const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(netAct(a,b))return;
   if(a==='resume')setState('play');else if(a==='restart')restart();else if(a==='menu')setState('menu');
   else if(a==='next'){RK.daily=false;RK.race=null;loadMap((mapIdx+1)%MAPS.length);restart()}
   else if(a==='go'){RK.daily=false;RK.race=null;loadMap(preIdx);restart()}
@@ -1102,24 +1163,27 @@ function hint(){$('hHint').textContent=`${keyName(S.keys.pause[0])} pause · ${k
 // Coins picked up during the run only count once the server accepts the run.
 const RK={board:'',tokP:null,live:false,slow:false,daily:false,race:null,lbl:''},GH={f:[],next:0,list:[],gen:0,MAX:1800},_gq=new Q4(),_gq2=new Q4();
 const defPhys=()=>[S.gravity,S.trickSpeed,S.sens].every(v=>Math.abs(v-1)<.001);
-const rankWhy=()=>!defPhys()?'Custom physics: not ranked.':RK.slow?'Slow motion used: not ranked.':'';
-const rankLabel=()=>!ACC.me?'GUEST · NOT RANKED':rankWhy()?(RK.slow&&defPhys()?'SLOW-MO · NOT RANKED':'CUSTOM · NOT RANKED'):'RANKED';
+const rankWhy=()=>M.custom?'Custom map: not ranked, coins are not kept.':!defPhys()?'Custom physics: not ranked.':RK.slow?'Slow motion used: not ranked.':'';
+const rankLabel=()=>M.custom?'CUSTOM MAP · NOT RANKED':!ACC.me?'GUEST · NOT RANKED':rankWhy()?(RK.slow&&defPhys()?'SLOW-MO · NOT RANKED':'CUSTOM · NOT RANKED'):'RANKED';
 function dropRun(){if(RK.live){W.coins=Math.max(0,W.coins-run.coins);RK.live=false;saveW()}}
-function startRun(){GH.f=[];GH.next=0;RK.slow=false;RK.board=RK.daily?'daily:'+dailyInfo().day:'ski:'+M.id;RK.live=!!(ACC.me&&ACC.db&&!ACC.banned);RK.tokP=null;
+function startRun(){GH.f=[];GH.next=0;RK.slow=false;RK.board=RK.daily?'daily:'+dailyInfo().day:'ski:'+M.id;RK.live=!!(ACC.me&&ACC.db&&!ACC.banned&&!M.custom);RK.tokP=null;
   if(RK.live)RK.tokP=ACC.db.rpc('start_run',{p_board:RK.board}).then(r=>{if(r.error)throw r.error;return r.data}).catch(e=>{toast('Run not connected to the server: '+(e.message||e));return null});
   attachGhosts()}
 // 10 samples a second of position and rotation, rounded to small ints; this is both the ghost and the path the server checks
-function recGhost(){if(run.time<GH.next||GH.f.length>=GH.MAX*7)return;GH.next+=.1;const q=P.rq,r=Math.round;GH.f.push(r(P.pos.x*10),r(P.pos.y*10),r(P.pos.z*10),r(q.x*1000),r(q.y*1000),r(q.z*1000),r(q.w*1000))}
+const pose=()=>{const q=P.rq,r=Math.round;return[r(P.pos.x*10),r(P.pos.y*10),r(P.pos.z*10),r(q.x*1000),r(q.y*1000),r(q.z*1000),r(q.w*1000)]};
+function recGhost(){if(run.time<GH.next||GH.f.length>=GH.MAX*7)return;GH.next+=.1;GH.f.push(...pose())}
 function ghostAt(f,t,pos,q){const n=f.length/7;if(!n)return false;const i=clamp(Math.floor(t*10),0,n-1),j=Math.min(i+1,n-1),a=clamp(t*10-i,0,1),o=i*7,p=j*7;
   pos.set(f[o]+(f[p]-f[o])*a,f[o+1]+(f[p+1]-f[o+1])*a,f[o+2]+(f[p+2]-f[o+2])*a).multiplyScalar(.1);
   q.copy(_gq.set(f[o+3],f[o+4],f[o+5],f[o+6]).normalize()).slerp(_gq2.set(f[p+3],f[p+4],f[p+5],f[p+6]).normalize(),a);return true}
-function clearGhosts(){for(const g of GH.list){scene.remove(g.m,g.l);g.m.traverse(o=>{if(o.material)for(const mat of [].concat(o.material))mat.dispose();if(o.geometry&&o.geometry!==riderSuit)o.geometry.dispose();if(o.skeleton)o.skeleton.dispose()});g.l.material.map.dispose();g.l.material.dispose()}GH.list.length=0}
-function addGhost(f,name){const s=buildSkier();s.g.traverse(o=>{if(o.material)for(const mat of [].concat(o.material)){mat.transparent=true;mat.opacity=.38;mat.depthWrite=false}});
+function dropRider(g){scene.remove(g.m,g.l);g.m.traverse(o=>{if(o.material)for(const mat of [].concat(o.material))mat.dispose();if(o.geometry&&o.geometry!==riderSuit)o.geometry.dispose();if(o.skeleton)o.skeleton.dispose()});g.l.material.map.dispose();g.l.material.dispose()}
+function clearGhosts(){GH.list.forEach(dropRider);GH.list.length=0}
+function addGhost(f,name){GH.list.push(Object.assign({f},makeRider(name,.38)))}
+function makeRider(name,op){const s=buildSkier();s.g.traverse(o=>{if(o.material)for(const mat of [].concat(o.material)){mat.transparent=op<1;mat.opacity=op;mat.depthWrite=op>=1}});
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 30px system-ui,sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='rgba(0,0,0,.65)';x.fillStyle='#fff';x.strokeText(name,128,42);x.fillText(name,128,42);
-  const l=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false}));l.scale.set(2.6,.65,1);scene.add(s.g,l);GH.list.push({f,m:s.g,l})}
+  const l=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,fog:false}));l.scale.set(2.6,.65,1);scene.add(s.g,l);return{m:s.g,l}}
 function updGhosts(){const on=state!=='menu';for(const g of GH.list){const ok=on&&ghostAt(g.f,run.time,g.m.position,g.m.quaternion);g.m.visible=g.l.visible=ok;if(ok){g.l.position.copy(g.m.position);g.l.position.y+=2.5}}}
 // ghosts: chosen in the run setup (yours, the leader, the top 3), or one rider picked on the leaderboard
-async function attachGhosts(){clearGhosts();const gen=++GH.gen,mode=S.ghost|0;if(!ACC.db||!RK.race&&!mode||mode===1&&!RK.race&&!ACC.id)return;
+async function attachGhosts(){clearGhosts();const gen=++GH.gen,mode=S.ghost|0;if(!ACC.db||M.custom||!RK.race&&!mode||mode===1&&!RK.race&&!ACC.id)return;
   let q=ACC.db.from('scores').select('player_id,ghost,players(username)').eq('board',RK.board).not('ghost','is',null);
   q=RK.race?q.eq('player_id',RK.race):mode===1?q.eq('player_id',ACC.id):q.order('score',{ascending:false}).order('time_ms').limit(mode===2?1:3);
   const {data,error}=await q;if(error||gen!==GH.gen)return;
@@ -1184,7 +1248,7 @@ function applyGrant(){const g=ACC.grant;if(!g||!ACC.me||typeof g.coins!=='number
 function onRow(r){const first=!ACC.me;ACC.me=r;r.name=r.username;ACC.owner=r.role==='owner';ACC.admin=ACC.owner||r.role==='admin';ACC.banned=!!r.banned;
   if(first)adopt(Object.assign({},r.data,{coins:r.coins}));ACC.grant=typeof r.grant_coins==='number'?{coins:r.grant_coins,t:+r.grant_t}:null;applyGrant();
   if(ACC.banned&&state!=='menu')setState('menu');setWho();acctRefresh()}
-function setWho(){let t;if(!ACC.ready)t='Connecting account…';else if(!ACC.id)t='Guest · progress is saved in this browser';else if(!ACC.me)t='Logged in · pick a username to save progress';else t='Logged in as '+ACC.me.name+(ACC.owner?' · owner':ACC.admin?' · admin':'');
+function setWho(){netOnline();let t;if(!ACC.ready)t='Connecting account…';else if(!ACC.id)t='Guest · progress is saved in this browser';else if(!ACC.me)t='Logged in · pick a username to save progress';else t='Logged in as '+ACC.me.name+(ACC.owner?' · owner':ACC.admin?' · admin':'');
   if(ACC.banned)t+=' · banned';$('who').textContent=t;$('bAdmin').classList.toggle('hidden',!ACC.admin);$('annRow').classList.toggle('hidden',!ACC.owner);$('bAcct').textContent=ACC.me?ACC.me.name:ACC.id?'Account':'Log in'}
 const acctErr=t=>{$('acctErr').textContent=t},authErr=t=>{$('authErr').textContent=t};
 const acctRefresh=()=>{if(!$('acct').classList.contains('hidden'))renderAcct()};
@@ -1279,6 +1343,228 @@ function admSave(p,name,coins){const patch={};
   if(coins!==Math.floor(+p.coins||0))Object.assign(patch,{coins,grant_coins:coins,grant_t:Date.now()});
   if(Object.keys(patch).length)admUpd(p,patch,'Saved '+name)}
 
+/* ---------------- custom maps ---------------- */
+const ITEM_T=['kicker','rail','box','rainbow','down','tree','rock','snowman','coin'];
+const ITEM_L={kicker:'Kicker',rail:'Rail',box:'Box',rainbow:'Rainbow',down:'Down rail',tree:'Tree',rock:'Rock',snowman:'Snowman',coin:'Coins',erase:'Erase'};
+// map docs are written by other players: keep known item types with finite numbers inside the run, and a sane count
+function cleanItems(a,len,w2){const out=[];if(!Array.isArray(a))return out;
+  for(const it of a){if(out.length>=400)break;if(!it||!ITEM_T.includes(it.t))continue;const x=+it.x,z=+it.z;if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+    out.push({id:String(it.id||Math.random().toString(36).slice(2,10)).slice(0,12),t:it.t,x:clamp(x,-w2,w2),z:clamp(z,20,len-10),a:clamp(+it.a||0,-1.05,1.05),s:clamp(+it.s||1,.5,2)})}
+  return out}
+function edDoc(d,id,name){d=d&&typeof d==='object'?d:{};const len=clamp(+d.len||600,200,2000),w=clamp(+d.w||44,20,80);
+  return{id,name:String(name||'Custom map').slice(0,40),base:MAPS.some(m=>m.id===d.base&&!m.endless)?d.base:'bunny',len,w,slope:clamp(+d.slope||.12,.05,.4),items:cleanItems(d.items,len,w/2)}}
+// a custom map borrows a mountain's look (sky, light, snow) and replaces its course with the placed items
+function customMap(doc){const d=edDoc(doc,doc.id,doc.name),base=MAPS.find(m=>m.id===d.base);
+  const m=Object.assign({},base,{id:'c:'+d.id,name:d.name,desc:'Custom map',custom:true,len:d.len,w:d.w,W2:d.w/2,slope:d.slope,moguls:0,pipe:null,drops:null,crev:0,endless:false,inner:0,obs:0,jibs:0,trees:60,camLat:.55,place:d.items});
+  m.kickers=d.items.filter(i=>i.t==='kicker').map(i=>{const h=1.5+1.5*i.s;return[i.z,i.x,h,Math.min(13,4+h*2.4),7]}).sort((a,b)=>a[0]-b[0]);return m}
+// first ray step below the height field, then bisect to the surface
+function groundHit(ox,oy,oz,dx,dy,dz){let a=0,b=0;for(let t=.5;t<3000;t+=.5+t*.02){if(oy+dy*t<H(ox+dx*t,oz+dz*t)){b=t;break}a=t}
+  if(!b)return null;for(let i=0;i<24;i++){const t=(a+b)/2;if(oy+dy*t<H(ox+dx*t,oz+dz*t))b=t;else a=t}return{x:ox+dx*b,z:oz+dz*b}}
+
+/* ---------------- friends, presence and parties ---------------- */
+const NET={on:null,onId:null,online:new Map(),room:null,code:'',members:[],t0:0,riders:new Map(),sendT:0,pick:null};
+const FR={rows:[],names:new Map(),sub:null};
+let INV=null;
+const PARTY_A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const isOpen=id=>!$(id).classList.contains('hidden');
+const otherOf=r=>r.a===ACC.id?r.b:r.a;
+const friendIds=()=>FR.rows.filter(r=>r.accepted).map(otherOf);
+const byJoin=(a,b)=>a.t-b.t||(a.id<b.id?-1:a.id>b.id?1:0);
+const hostOf=ms=>ms.slice().sort(byJoin)[0];
+const peersOf=ch=>Object.entries(ch.presenceState()).map(([id,v])=>({id,name:String((v[0]||{}).name||'?').slice(0,20),t:+(v[0]||{}).t||0,room:String((v[0]||{}).room||'')}));
+// one shared channel: who is online and in which party, plus invites between friends
+// shortcut: every logged-in player can read this channel, so party codes and invites are a convenience, not a lock; move to private Realtime channels (RLS on realtime.messages) if parties must be closed
+function netOnline(){const db=ACC.db,id=ACC.me?ACC.id:null;if(!db||NET.onId===id)return;
+  if(NET.on){db.removeChannel(NET.on);NET.on=null}if(FR.sub){db.removeChannel(FR.sub);FR.sub=null}NET.online.clear();FR.rows=[];NET.onId=id;if(!id)return;
+  const ch=db.channel('online',{config:{presence:{key:id}}});NET.on=ch;
+  ch.on('presence',{event:'sync'},()=>{NET.online=new Map(peersOf(ch).map(p=>[p.id,p]));if(isOpen('friends'))renderFriends()})
+    .on('broadcast',{event:'inv'},({payload:p})=>{if(p&&p.to===ACC.id)gotInvite(p)})
+    .subscribe(st=>{if(st==='SUBSCRIBED')netTrack()});
+  FR.sub=db.channel('fr-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'friends',filter:'b=eq.'+id},()=>loadFriends())
+    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'friends',filter:'a=eq.'+id},()=>loadFriends()).subscribe();
+  loadFriends()}
+const netTrack=()=>{if(NET.on&&ACC.me)NET.on.track({name:ACC.me.name,room:NET.code})};
+async function loadFriends(){if(!ACC.db||!ACC.me){renderFriends();return}const id=ACC.id,{data,error}=await ACC.db.from('friends').select('a,b,accepted');if(id!==ACC.id)return;
+  if(error){$('frMsg').textContent='Could not load friends: '+error.message;return}FR.rows=data||[];
+  await needNames(FR.rows.map(otherOf));renderFriends()}
+async function needNames(ids){const need=[...new Set(ids)].filter(i=>i&&!FR.names.has(i));if(!need.length)return;
+  const {data}=await ACC.db.from('players').select('id,username').in('id',need);for(const r of data||[])FR.names.set(r.id,r.username)}
+function frRow(name,note,on,btns){const d=document.createElement('div');d.className='fr';d.innerHTML='<span class="dot"></span><b></b><small></small>';
+  d.children[0].classList.toggle('on',!!on);d.children[1].textContent=name;d.children[2].textContent=note;
+  for(const [t,act,id] of btns){const b=document.createElement('button');b.textContent=t;b.dataset.act=act;b.dataset.id=id;d.appendChild(b)}
+  if(on===null)d.children[0].remove();return d}
+function renderFriends(){renderParty();const L=$('frList');L.innerHTML='';if(!ACC.me){L.textContent='Log in and pick a username to add friends.';return}
+  if(!FR.rows.length){L.textContent='No friends yet. Add someone by their username.';return}
+  const grp=r=>r.accepted?1:r.b===ACC.id?0:2;
+  for(const r of FR.rows.slice().sort((x,y)=>grp(x)-grp(y))){const id=otherOf(r),name=FR.names.get(id)||'…',o=NET.online.get(id),g=grp(r);
+    L.appendChild(g===0?frRow(name,'wants to be friends',o,[['Accept','fracc',id],['Decline','frdel',id]]):g===2?frRow(name,'request sent',o,[['Cancel','frdel',id]]):
+      frRow(name,o?(o.room?'online · in a party':'online'):'offline',o,[...(o&&NET.room?[['Invite','frinv',id]]:[]),...(o&&o.room&&o.room!==NET.code?[['Join','frjoin',id]]:[]),['Remove','frdel',id]]))}}
+async function frAdd(){const n=$('frName').value.trim(),m=$('frMsg');if(!ACC.me){m.textContent='Log in first.';return}if(!NAME_RE.test(n)){m.textContent='That is not a valid username.';return}
+  // usernames may contain _, which is a LIKE wildcard: escape it for an exact, case-insensitive match
+  const {data:p}=await ACC.db.from('players').select('id,username').ilike('username',n.replace(/[_%\\]/g,'\\$&')).maybeSingle();
+  if(!p){m.textContent='No player is called '+n+'.';return}if(p.id===ACC.id){m.textContent='That is you.';return}
+  FR.names.set(p.id,p.username);const {error}=await ACC.db.from('friends').insert({b:p.id});
+  m.textContent=error?(error.code==='23505'?'You are already friends, or a request is waiting.':error.message):'Friend request sent to '+p.username+'.';if(!error)$('frName').value='';loadFriends()}
+async function frSet(id,accept){const q=ACC.db.from('friends'),{error}=accept?await q.update({accepted:true}).eq('a',id).eq('b',ACC.id):await q.delete().in('a',[id,ACC.id]).in('b',[id,ACC.id]);
+  if(error)$('frMsg').textContent=error.message;loadFriends()}
+function renderParty(){const D=$('party');D.innerHTML='';if(!ACC.me){D.textContent='Log in to ride with friends.';return}
+  if(!NET.room){D.innerHTML='<div class="row" style="margin-top:0"><button data-act="pnew">Create party</button><input id="pCode" type="text" maxlength="6" placeholder="Party code" aria-label="Party code"><button data-act="pjoin">Join</button></div>';return}
+  const host=hostOf(NET.members),me=!!host&&host.id===ACC.id,p=document.createElement('p');p.style.cssText='font-size:14px;margin:0 0 8px';
+  p.textContent='Party '+NET.code+' · '+NET.members.map(m=>m.name+(host&&m.id===host.id?' (host)':'')).join(', ');D.appendChild(p);
+  const row=document.createElement('div');row.className='row';row.style.marginTop='0';
+  if(me){const sel=document.createElement('select');sel.id='pMap';sel.setAttribute('aria-label','Mountain');MAPS.forEach((m,i)=>sel.add(new Option(m.name,i)));sel.value=String(NET.pick==null?mapIdx:NET.pick);sel.onchange=()=>NET.pick=+sel.value;
+    row.appendChild(sel);row.insertAdjacentHTML('beforeend','<button class="pri" data-act="pstart">Start run for everyone</button>')}
+  else row.insertAdjacentHTML('beforeend','<span style="color:var(--mut);font-size:13px">The host picks the mountain and starts the run.</span>');
+  row.insertAdjacentHTML('beforeend','<button data-act="pleave">Leave party</button>');D.appendChild(row)}
+function roomJoin(code){code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  if(!ACC.me||!ACC.db){toast('Log in to ride with friends');return}if(code.length<4){toast('Party codes have 4 to 6 letters');return}if(code===NET.code)return;roomLeave();
+  const ch=ACC.db.channel('room:'+code,{config:{presence:{key:ACC.id}}});NET.room=ch;NET.code=code;NET.t0=Date.now();NET.members=[];NET.pick=null;
+  ch.on('presence',{event:'sync'},()=>{if(NET.room!==ch)return;NET.members=peersOf(ch);
+      if(NET.members.slice().sort(byJoin).slice(8).some(m=>m.id===ACC.id)){roomLeave();toast('That party is full (8 riders)');return}
+      for(const id of [...NET.riders.keys()])if(!NET.members.some(m=>m.id===id)){dropRider(NET.riders.get(id));NET.riders.delete(id)}
+      if(isOpen('friends'))renderParty()})
+    .on('broadcast',{event:'start'},({payload:p})=>{const h=hostOf(NET.members);if(p&&h&&p.by===h.id)roomStart(p)})
+    .on('broadcast',{event:'pos'},({payload:p})=>riderPos(p))
+    .on('broadcast',{event:'fin'},({payload:p})=>{const m=p&&NET.members.find(x=>x.id===p.id);if(m)toast(m.name+' finished · '+Math.max(0,p.score|0).toLocaleString()+' pts')})
+    .subscribe(st=>{if(st==='SUBSCRIBED'&&NET.room===ch){ch.track({name:ACC.me.name,t:NET.t0});netTrack()}});
+  renderParty()}
+function roomLeave(){if(NET.room)ACC.db.removeChannel(NET.room);NET.room=null;NET.code='';NET.members=[];for(const r of NET.riders.values())dropRider(r);NET.riders.clear();netTrack();if(isOpen('friends'))renderParty()}
+function roomStart(p){const i=p.map|0,pre=p.pre||{};if(!MAPS[i])return;if(ED.open)edClose(true);RK.daily=false;RK.race=null;loadMap(i,{tod:pre.tod|0,snow:pre.snow|0,lamp:!!pre.lamp});restart();toast('Party run · '+MAPS[i].name)}
+function riderPos(p){if(!p||typeof p.id!=='string'||p.id===ACC.id||p.m!==M.id||!Array.isArray(p.f)||p.f.length!==7||!p.f.every(Number.isFinite))return;
+  const m=NET.members.find(x=>x.id===p.id);if(!m)return;let r=NET.riders.get(p.id);if(!r){r=Object.assign(makeRider(m.name,.9),{buf:[]});NET.riders.set(p.id,r)}
+  r.buf.push({t:performance.now(),f:p.f.map(v=>clamp(v,-1e6,1e6))});if(r.buf.length>12)r.buf.shift()}
+const _rf=new Array(14);
+// shortcut: 10 position messages a second per rider fits Supabase's free Realtime quota for one 8-rider party; lower the rate or move to a game server for more
+function netTick(){if(!NET.room)return;const now=performance.now();
+  if(state==='play'&&now>=NET.sendT){NET.sendT=now+100;NET.room.send({type:'broadcast',event:'pos',payload:{id:ACC.id,m:M.id,f:pose()}})}
+  const tt=now-150,on=state==='play'||state==='pause'||state==='finish'; // draw remote riders 150 ms in the past, between two received samples
+  for(const r of NET.riders.values()){const b=r.buf,ok=on&&b.length>0&&now-b[b.length-1].t<2000;
+    if(ok){let k=b.length-1;while(k>0&&b[k-1].t>tt)k--;const A=b[Math.max(0,k-1)],B=b[k],a=A===B?1:clamp((tt-A.t)/(B.t-A.t),0,1);
+      for(let i=0;i<7;i++){_rf[i]=A.f[i];_rf[i+7]=B.f[i]}ghostAt(_rf,a*.1,r.m.position,r.m.quaternion);r.l.position.copy(r.m.position);r.l.position.y+=2.5}
+    r.m.visible=r.l.visible=ok}}
+function gotInvite(p){if(!friendIds().includes(p.from))return;const name=FR.names.get(p.from)||'A friend';
+  if(p.kind==='edit'&&typeof p.map==='string')$('invTxt').textContent=name+' made you a builder on their map';
+  else if(/^[A-Z0-9]{4,6}$/.test(p.room||''))$('invTxt').textContent=name+' invited you to their party';else return;
+  INV=p;$('inv').classList.remove('hidden');setTimeout(()=>{if(INV===p)invHide()},30000)}
+const invHide=()=>{INV=null;$('inv').classList.add('hidden')};
+
+/* ---------------- map editor ---------------- */
+const ED={open:null,row:null,doc:null,list:[],tool:'kicker',rot:0,size:1,ch:null,peers:[],t0:0,wait:false,save:0,rb:0,saving:'',cam:{x:0,z:120,h:90},drag:null};
+// shortcut: edits are broadcast and checked against the editor list on each client only; the database (RLS) is what decides who can save
+const edCan=id=>!!ED.row&&(id===ED.row.owner_id||(ED.row.editors||[]).includes(id));
+const MAP_COLS='id,owner_id,name,doc,editors,public';
+async function renderEdMaps(){const sel=$('edBase');if(!sel.options.length)for(const m of MAPS)if(!m.endless)sel.add(new Option(m.name,m.id));
+  const L=$('edList'),msg=$('edMsg');L.innerHTML='';msg.textContent='';if(!ACC.db){msg.textContent='The map editor needs the account server.';return}
+  if(!ACC.me)msg.textContent='Log in to build maps. You can still ride public ones.';
+  const {data,error}=await ACC.db.from('custom_maps').select(MAP_COLS).order('updated_at',{ascending:false}).limit(60);
+  if(error){msg.textContent='Could not load maps: '+error.message;return}ED.list=data||[];
+  if(!ED.list.length){L.textContent='No maps yet. Name one above and press Create map.';return}
+  await needNames(ED.list.map(r=>r.owner_id));L.innerHTML='';
+  for(const r of ED.list){const mine=r.owner_id===ACC.id,can=!!ACC.me&&(mine||(r.editors||[]).includes(ACC.id)),n=(((r.doc||{}).items)||[]).length;
+    L.appendChild(frRow(r.name,(mine?'yours':'by '+(FR.names.get(r.owner_id)||'?'))+(r.public?' · public':'')+' · '+n+' items',null,[...(can?[['Edit','edopen',r.id]]:[]),['Ride','edrideid',r.id],...(mine?[['Delete','eddel',r.id]]:[])]))}}
+async function edNew(){const name=$('edNew').value.trim(),msg=$('edMsg');if(!ACC.me){msg.textContent='Log in to build maps.';return}if(!name){msg.textContent='Give the map a name.';return}
+  const {data,error}=await ACC.db.from('custom_maps').insert({name,doc:{base:$('edBase').value,len:600,w:44,slope:.12,items:[]}}).select(MAP_COLS).single();
+  if(error){msg.textContent=error.message;return}$('edNew').value='';edOpen(data)}
+async function edDel(id){const r=ED.list.find(x=>x.id===id);if(!r||!confirm('Delete "'+r.name+'"? This cannot be undone.'))return;
+  const {error}=await ACC.db.from('custom_maps').delete().eq('id',id);if(error)$('edMsg').textContent=error.message;renderEdMaps()}
+async function edOpenId(id){if(!ACC.db||!ACC.me)return;const {data}=await ACC.db.from('custom_maps').select(MAP_COLS).eq('id',id).maybeSingle();if(data)edOpen(data);else toast('Could not open that map')}
+function rideMap(r){loadMap(customMap(Object.assign({},r.doc,{id:r.id,name:r.name})));RK.daily=false;RK.race=null;restart()}
+function edOpen(row){if(!row||!ACC.me)return;if(ED.open)edClose(true);
+  ED.row=row;ED.open=row.id;ED.doc=edDoc(row.doc,row.id,row.name);ED.cam={x:0,z:Math.min(120,ED.doc.len/2),h:90};ED.t0=Date.now();ED.peers=[];ED.wait=true;ED.saving='';
+  RK.daily=false;RK.race=null;loadMap(customMap(ED.doc));
+  const ch=ACC.db.channel('edit:'+row.id,{config:{presence:{key:ACC.id}}});ED.ch=ch;
+  ch.on('presence',{event:'sync'},()=>{if(ED.ch!==ch)return;ED.peers=peersOf(ch);if(ED.peers.length<2)ED.wait=false;edStatus()})
+    .on('broadcast',{event:'op'},({payload:p})=>{if(p&&edCan(p.by))edApply(p.op)})
+    // a builder who joins late asks for the live map; the longest-present builder answers
+    .on('broadcast',{event:'hello'},()=>{const h=hostOf(ED.peers);if(h&&h.id===ACC.id)ch.send({type:'broadcast',event:'doc',payload:{by:ACC.id,doc:ED.doc}})})
+    .on('broadcast',{event:'doc'},({payload:p})=>{if(ED.wait&&p&&edCan(p.by)){ED.wait=false;ED.doc=edDoc(p.doc,ED.open,ED.doc.name);edTools();edRebuild()}})
+    .subscribe(st=>{if(st==='SUBSCRIBED'&&ED.ch===ch){ch.track({name:ACC.me.name,t:ED.t0});ch.send({type:'broadcast',event:'hello',payload:{}})}});
+  edTools();setState('edit')}
+function edClose(quiet){if(!ED.open)return;clearTimeout(ED.rb);if(ED.save){clearTimeout(ED.save);edSave()}if(ED.ch)ACC.db.removeChannel(ED.ch);
+  ED.ch=null;ED.open=null;ED.row=null;ED.drag=null;$('edInv').classList.add('hidden');if(!quiet){loadMap(mapIdx);setState('menu')}}
+// shortcut: last save wins; fine while builders share live edits, add per-item merging if people edit offline
+function edSave(){ED.save=0;const d=ED.doc,id=ED.open;if(!id)return;ED.saving='Saving…';edStatus();
+  ACC.db.from('custom_maps').update({doc:{base:d.base,len:d.len,w:d.w,slope:d.slope,items:d.items}}).eq('id',id).then(({error})=>{if(ED.open===id){ED.saving=error?'Not saved: '+error.message:'Saved';edStatus()}})}
+function edDirty(){clearTimeout(ED.save);ED.save=setTimeout(edSave,1500);ED.saving='Unsaved changes';edStatus()}
+// shortcut: every edit rebuilds the whole run (about 50-150 ms on long maps); rebuild only the touched stretch if big maps make the editor stutter
+function edRebuild(){clearTimeout(ED.rb);ED.rb=setTimeout(()=>{if(ED.open&&state==='edit'){loadMap(customMap(ED.doc));edStatus()}},150)}
+function edApply(o){if(!o||!ED.doc)return;const d=ED.doc;
+  if(o.k==='add'){const it=cleanItems([o.it],d.len,d.w/2)[0];if(it&&d.items.length<400&&!d.items.some(i=>i.id===it.id))d.items.push(it)}
+  else if(o.k==='del')d.items=d.items.filter(i=>i.id!==o.id);
+  else if(o.k==='meta'){ED.doc=edDoc(Object.assign({},d,{base:o.base,len:o.len,w:o.w}),d.id,d.name);edTools()}
+  edRebuild();edStatus()}
+function edOp(o){edApply(o);if(ED.ch)ED.ch.send({type:'broadcast',event:'op',payload:{by:ACC.id,op:o}});edDirty()}
+function edPlace(x,z){const d=ED.doc;
+  if(ED.tool==='erase'){let best=null,bd=36;for(const i of d.items){const q=(i.x-x)**2+(i.z-z)**2;if(q<bd){bd=q;best=i}}if(best)edOp({k:'del',id:best.id});return}
+  if(d.items.length>=400){toast('A map holds up to 400 items');return}
+  edOp({k:'add',it:{id:Math.random().toString(36).slice(2,10),t:ED.tool,x:Math.round(x*100)/100,z:Math.round(z*100)/100,a:ED.rot,s:ED.size}})}
+function edTurn(d){ED.rot=clamp(Math.round((ED.rot+d*Math.PI/12)*1e4)/1e4,-1.05,1.05);edTools()}
+function edTools(){if(!ED.doc)return;const T=$('edTools');T.innerHTML='';
+  for(const t of [...ITEM_T,'erase']){const b=document.createElement('button');b.textContent=ITEM_L[t];b.dataset.act='edtool';b.dataset.id=t;b.classList.toggle('on',ED.tool===t);T.appendChild(b)}
+  T.insertAdjacentHTML('beforeend','<button data-act="edsize"></button><button data-act="edturn"></button>');
+  T.querySelector('[data-act=edsize]').textContent='Size '+(ED.size<1?'S':ED.size>1?'L':'M');T.querySelector('[data-act=edturn]').textContent='Turn '+Math.round(ED.rot*180/Math.PI)+'° (R)';
+  const th=$('edTheme');if(!th.options.length)for(const m of MAPS)if(!m.endless)th.add(new Option(m.name,m.id));th.value=ED.doc.base;$('edLen').value=ED.doc.len;$('edW').value=ED.doc.w;
+  const own=!!ED.row&&ED.row.owner_id===ACC.id;$('edPub').textContent=ED.row&&ED.row.public?'Public':'Private';$('edPub').disabled=$('edInvB').disabled=!own;edStatus()}
+function edStatus(){if(!ED.doc)return;const others=ED.peers.filter(p=>p.id!==ACC.id).map(p=>p.name);
+  $('edStat').textContent=ED.doc.name+' · '+ED.doc.items.length+'/400 items · click to place '+ITEM_L[ED.tool].toLowerCase()+', drag or WASD to move, wheel to zoom, R to turn · '+(others.length?'building with '+others.join(', '):'nobody else here')+(ED.saving?' · '+ED.saving:'')}
+function edInvRender(){const E=$('edInv');E.innerHTML='';const ids=friendIds();if(!ids.length){E.textContent='Add friends first (menu, Friends), then make them builders here.';return}
+  for(const id of ids){const on=(ED.row.editors||[]).includes(id),b=document.createElement('button');b.textContent=(on?'✓ ':'+ ')+(FR.names.get(id)||'?');b.dataset.act='edfr';b.dataset.id=id;b.classList.toggle('on',on);E.appendChild(b)}}
+async function edToggleEditor(id){const r=ED.row;if(!r)return;const ed=r.editors||[],on=ed.includes(id),next=on?ed.filter(x=>x!==id):[...ed,id];
+  const {error}=await ACC.db.from('custom_maps').update({editors:next}).eq('id',r.id);if(error){toast(error.message);return}r.editors=next;edInvRender();
+  if(!on&&NET.on)NET.on.send({type:'broadcast',event:'inv',payload:{to:id,from:ACC.id,kind:'edit',map:r.id}});toast(on?'Builder removed':'Builder added: they get an invite if they are online')}
+async function edPub(){const r=ED.row;if(!r)return;const {error}=await ACC.db.from('custom_maps').update({public:!r.public}).eq('id',r.id);if(error){toast(error.message);return}
+  r.public=!r.public;edTools();toast(r.public?'Anyone can now find and ride this map':'Only you and your builders can see this map')}
+function edRide(){if(ED.save){clearTimeout(ED.save);edSave()}rideMap({id:ED.doc.id,name:ED.doc.name,doc:ED.doc})}
+function edResume(){if(!ED.open)return;loadMap(customMap(ED.doc));setState('edit')}
+const edClampCam=()=>{const c=ED.cam;c.x=clamp(c.x,-M.W2-20,M.W2+20);c.z=clamp(c.z,0,M.len)};
+// top-down view looking downhill: screen up is +z, screen right is -x
+function edCam(dt){const c=ED.cam,sp=c.h*dt*.9,k=s=>down.has(s);
+  if(k('KeyW')||k('ArrowUp'))c.z+=sp;if(k('KeyS')||k('ArrowDown'))c.z-=sp;if(k('KeyA')||k('ArrowLeft'))c.x+=sp;if(k('KeyD')||k('ArrowRight'))c.x-=sp;edClampCam();
+  const gy=H(c.x,c.z);cam.position.set(c.x,gy+c.h,c.z-c.h*.45);cam.up.set(0,1,0);cam.lookAt(c.x,gy,c.z);skyG.position.copy(cam.position)}
+const _rc=new THREE.Raycaster(),_nd=new THREE.Vector2();
+canvas.addEventListener('pointerdown',e=>{if(state==='edit'&&e.button===0)ED.drag={x:e.clientX,y:e.clientY,cx:ED.cam.x,cz:ED.cam.z,moved:false}});
+addEventListener('pointermove',e=>{const d=ED.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>6)d.moved=true;
+  if(d.moved){const k=ED.cam.h/innerHeight*1.4;ED.cam.x=d.cx+dx*k;ED.cam.z=d.cz+dy*k;edClampCam()}});
+addEventListener('pointerup',e=>{const d=ED.drag;ED.drag=null;if(!d||d.moved||state!=='edit')return;const R=canvas.getBoundingClientRect();
+  _nd.set((e.clientX-R.left)/R.width*2-1,-(e.clientY-R.top)/R.height*2+1);_rc.setFromCamera(_nd,cam);const o=_rc.ray.origin,v=_rc.ray.direction,h=groundHit(o.x,o.y,o.z,v.x,v.y,v.z);
+  if(h&&Math.abs(h.x)<=M.W2+.01&&h.z>=20&&h.z<=M.len-10)edPlace(h.x,h.z);else if(h)toast('Place items on the run, between the start and the finish')});
+canvas.addEventListener('wheel',e=>{if(state!=='edit')return;e.preventDefault();ED.cam.h=clamp(ED.cam.h*(e.deltaY>0?1.12:.89),25,260)},{passive:false});
+$('ed').addEventListener('change',e=>{if(ED.doc&&['edTheme','edLen','edW'].includes(e.target.id))edOp({k:'meta',base:$('edTheme').value,len:+$('edLen').value,w:+$('edW').value})});
+
+// buttons for friends, parties and the editor; returns true when it handled the click
+function netAct(a,b){const id=b.dataset.id;
+  if(a==='menu'&&ED.open){edClose();return true}
+  switch(a){
+    case 'friends':openOverlay('friends');break;
+    case 'editor':openOverlay('edmaps');break;
+    case 'fradd':frAdd();break;
+    case 'fracc':frSet(id,true);break;
+    case 'frdel':frSet(id,false);break;
+    case 'frinv':if(NET.on&&NET.room){NET.on.send({type:'broadcast',event:'inv',payload:{to:id,from:ACC.id,room:NET.code}});toast('Invite sent')}break;
+    case 'frjoin':{const o=NET.online.get(id);if(o&&o.room)roomJoin(o.room)}break;
+    case 'pnew':{let c='';for(let i=0;i<5;i++)c+=PARTY_A[Math.floor(Math.random()*PARTY_A.length)];roomJoin(c)}break;
+    case 'pjoin':roomJoin($('pCode').value);break;
+    case 'pleave':roomLeave();break;
+    case 'pstart':{const h=hostOf(NET.members),i=+$('pMap').value;if(!NET.room||!h||h.id!==ACC.id||!MAPS[i])break;const p={by:ACC.id,map:i,pre:preFor(MAPS[i])};
+      NET.room.send({type:'broadcast',event:'start',payload:p});roomStart(p)}break;
+    case 'invjoin':{const p=INV;invHide();if(!p)break;if(p.kind==='edit')edOpenId(p.map);else{roomJoin(p.room);if(state==='menu')openOverlay('friends')}}break;
+    case 'invno':invHide();break;
+    case 'ednew':edNew();break;
+    case 'edopen':edOpen(ED.list.find(r=>r.id===id));break;
+    case 'edrideid':{const r=ED.list.find(x=>x.id===id);if(r)rideMap(r)}break;
+    case 'eddel':edDel(id);break;
+    case 'edtool':ED.tool=id;edTools();break;
+    case 'edsize':ED.size=ED.size<1?1:ED.size>1?.7:1.4;edTools();break;
+    case 'edturn':edTurn(1);break;
+    case 'edride':edRide();break;
+    case 'edback':edResume();break;
+    case 'edinv':$('edInv').classList.toggle('hidden');edInvRender();break;
+    case 'edfr':edToggleEditor(id);break;
+    case 'edpub':edPub();break;
+    case 'edexit':edClose();break;
+    default:return false}
+  return true}
+
 /* ---------------- self-check (runs once, logs only) ---------------- */
 (function selfTest(){const saved=M;M=MAPS[0];const k=M.kickers[0];
   console.assert(H(k[1],k[0]-.01)>H(k[1],k[0]+.01)+k[2]*.9,'kicker lip should drop');
@@ -1292,6 +1578,11 @@ function admSave(p,name,coins){const patch={};
   console.assert(EMAIL_RE.test('a@b.co')&&!EMAIL_RE.test('a@b')&&!EMAIL_RE.test('a b@c.d'),'email rule');
   console.assert(NAME_RE.test('Ski_Pro9')&&!NAME_RE.test('ab')&&!NAME_RE.test('bad name')&&!NAME_RE.test('<b>x</b>'),'username rule');
   {const sv=M;M={crevs:[{z:10,w:4,x0:-5,x1:5}]};console.assert(crevAt(0,10)&&!crevAt(0,13)&&!crevAt(6,10),'crevasse zone');M=sv}
+  {const c=customMap({id:'t',name:'T',base:'nope',len:99999,w:5,items:[{t:'rail',x:999,z:100,a:9,s:9},{t:'bad',x:0,z:0},{t:'kicker',x:0,z:'x'},{t:'kicker',x:1,z:300,a:0,s:1}]});
+    console.assert(c.len===2000&&c.W2===10&&c.place.length===2&&c.place[0].x===10&&c.place[0].a===1.05&&c.place[0].s===2&&c.kickers.length===1&&c.kickers[0][2]===3&&c.custom,'custom map clamps');
+    M=c;const r=c.place[0],j=mkJib('rail',r.x-Math.sin(r.a)*5,r.z-Math.cos(r.a)*5,r.x+Math.sin(r.a)*5,r.z+Math.cos(r.a)*5);console.assert(Math.abs(Math.sqrt(j.L2)-10)<1e-9&&Math.abs(jibAt(j,r.x,r.z).t-.5)<1e-9,'placed jib geometry');M=MAPS[0]}
+  console.assert(hostOf([{id:'b',t:5},{id:'a',t:3},{id:'c',t:3}]).id==='a'&&!hostOf([]),'party host is the earliest joiner');
+  {const h=groundHit(0,H(0,50)+80,50,0,-1,0);console.assert(h&&Math.abs(h.x)<1e-6&&Math.abs(h.z-50)<1e-6,'editor ground pick')}
   M=MAPS[4];console.assert(Math.abs(H(M.pipe.f+M.pipe.dm+.01,100)-H(M.pipe.f+M.pipe.dm-.01,100))<.3,'pipe lip continuous');M=saved})();
 
 /* ---------------- loop ---------------- */
@@ -1301,10 +1592,10 @@ function frame(t){requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/10
   {const k=act('slowmo');if(k&&!slowHeld&&state==='play'){slowOn=!slowOn;clickS()}slowHeld=k} // edge-detect: one press flips it, works for keys, pad and touch
   slowNow=state==='play'&&slowOn;const sdt=slowNow?dt*S.slowmo:dt;document.body.classList.toggle('slow',slowNow);
   if(state==='play'){if(M.endless)ensureChunks(P.pos.z);accT+=sdt;let n=0;while(accT>=STEP&&n<12&&state==='play'){step(STEP);accT-=STEP;n++}if(n>=12)accT=0}
-  if(state!=='menu')updateSkier(state==='play'?sdt:0);else{updateCoins(0);trail.visible=false;beam.visible=false}
+  if(state!=='menu'&&state!=='edit')updateSkier(state==='play'?sdt:0);else{updateCoins(0);trail.visible=false;beam.visible=false}
   if(aur.visible)aurTex.offset.x+=dt*.006;
-  if(slowNow)RK.slow=true;updGhosts();{const t=rankLabel();if(t!==RK.lbl){RK.lbl=t;$('hRank').textContent=t;$('hRank').classList.toggle('on',t==='RANKED')}}
-  SK.g.visible=state!=='menu';updateCamera(dt);updateHUD();renderer.render(scene,cam)}
+  if(slowNow)RK.slow=true;updGhosts();netTick();{const t=rankLabel();if(t!==RK.lbl){RK.lbl=t;$('hRank').textContent=t;$('hRank').classList.toggle('on',t==='RANKED')}}
+  SK.g.visible=state!=='menu'&&state!=='edit';updateCamera(dt);updateHUD();renderer.render(scene,cam)}
 applyS();loadMap(0);hint();setState('menu');requestAnimationFrame(frame);
 // the game opens on the login screen; players already logged in skip past it, guests press Play as guest
 if(CFG.supabaseUrl&&CFG.supabaseKey){ACC.gate=true;openOverlay('acct')}
